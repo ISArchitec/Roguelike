@@ -31,7 +31,13 @@ from serializing.save_data import SaveDataCodec
 @pytest.fixture
 def game():
     hero = Hero(
-        ActorParams(20, 1, 4, 1), Position(0, 0), [OneTimeBonus(ActorParams(2, 0, 0, 0))], Queue()
+        ActorParams(20, 1, 4, 1),
+        Position(0, 0),
+        [OneTimeBonus(ActorParams(2, 0, 0, 0))],
+        Queue(),
+        0,
+        100,
+        1.5,
     )
     card = IDCard(CircleAttack(1, 5), 4, Position(0, 0), 8)
     hero.add_id_card(card)
@@ -43,13 +49,14 @@ def game():
     console = MagicMock(spec=IModelSubscriber)
     game_map = Map.create_from(3, 2, cells, hero, console)
     hero.set_map(game_map)
-    enemy = Monster(ActorParams(10, 0, 3, 1), Position(1, 0), game_map, SimpleMonsterStrategy())
+    enemy = Monster(ActorParams(10, 0, 3, 1), Position(1, 0), game_map, SimpleMonsterStrategy(), 10)
     boss = BossMonster(
         ActorParams(15, 1, 3, 1),
         Position(2, 0),
         game_map,
         SimpleMonsterStrategy(),
         WaveAttack([3, 2]),
+        10,
     )
     game_map.add_object(enemy)
     game_map.add_object(boss)
@@ -131,7 +138,7 @@ def test_save_file_restores_level_progress_and_boss_generator(game, tmp_path):
     assert loaded.level_in_section == 4
     assert not loaded.legacy_progress
     assert isinstance(loaded.boss_generator, BossLevelGenerator)
-    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue())
+    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue(), 0, 100, 1.5)
     assert loaded.generate_level(1, hero, MagicMock(spec=IModelSubscriber))[2]
 
 
@@ -165,13 +172,13 @@ def test_enemies_are_constructed_with_restored_map(game):
     boss_init = BossMonster.__init__
     maps = []
 
-    def init_monster(self, params, position, game_map, strategy):
+    def init_monster(self, params, position, game_map, strategy, exp):
         maps.append(game_map)
-        monster_init(self, params, position, game_map, strategy)
+        monster_init(self, params, position, game_map, strategy, exp)
 
-    def init_boss(self, params, position, game_map, strategy, attack):
+    def init_boss(self, params, position, game_map, strategy, attack, exp):
         maps.append(game_map)
-        boss_init(self, params, position, game_map, strategy, attack)
+        boss_init(self, params, position, game_map, strategy, attack, exp)
 
     with (
         patch.object(Monster, "__init__", init_monster),
@@ -353,7 +360,7 @@ def level_generator(request):
 
 def _create_game(generator):
     console = MagicMock(spec=IModelSubscriber)
-    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue())
+    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue(), 0, 100, 1.5)
     cell = Cell.create_new(hero.get_position())
     cell.add_cell_object(hero)
     game_map = Map.create_from(1, 1, [cell], hero, console)
@@ -375,7 +382,7 @@ def _create_game(generator):
 
 
 def _generate_level(generator):
-    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue())
+    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue(), 0, 100, 1.5)
     console = MagicMock(spec=IModelSubscriber)
     with (
         patch("random.randint", side_effect=[3, 2, 2, 15, 6, 10, 1, 2, 1, 3]),

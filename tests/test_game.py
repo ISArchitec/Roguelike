@@ -265,9 +265,9 @@ def test_next_level_resets_victory(dependencies, build_game):
 def test_termination_callback_counts_enemy_then_reward(dependencies, build_game):
     game = build_game()
     terminate = dependencies.game_map.set_on_terminate_object.call_args.args[0]
-    terminate()
+    terminate(10)
     assert not game.has_won_level()
-    terminate()
+    terminate(0)
     assert game.has_won_level()
 
 

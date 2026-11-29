@@ -98,7 +98,7 @@ class IActorLoader:
                 or data.multiplier is None
             ):
                 raise ValueError("Invalid hero data")
-            return IActorLoader._load_hero(data.inventory, params, position, event_queue)
+            return IActorLoader._load_hero(data, params, position, event_queue)
         if data.inventory is not None or data.strategy is not StrategyType.SIMPLE:
             raise ValueError("Invalid monster data")
         if data.confusion_turns is not None and (not data.wrapped or data.confusion_turns <= 0):
@@ -110,7 +110,9 @@ class IActorLoader:
         strategy = SimpleMonsterStrategy()
         if data.type is ActorType.MONSTER and data.attack is None:
             return IActorLoader._wrap(
-                Monster(params, position, game_map, strategy, exp), data.wrapped, data.confusion_turns
+                Monster(params, position, game_map, strategy, exp),
+                data.wrapped,
+                data.confusion_turns,
             )
         if data.type is ActorType.BOSS and data.attack is not None:
             return BossMonster(params, position, game_map, strategy, data.attack.to_attack(), exp)
@@ -132,21 +134,22 @@ class IActorLoader:
 
     @staticmethod
     def _load_hero(data, params, position, event_queue):
-        cards = [ICellObjectLoader.load_from(item) for item in data.id_cards]
-        certificates = [ICellObjectLoader.load_from(item) for item in data.certificates]
+        inv = data.inventory
+        cards = [ICellObjectLoader.load_from(item) for item in inv.id_cards]
+        certificates = [ICellObjectLoader.load_from(item) for item in inv.certificates]
         if any(type(card) is not IDCard for card in cards):
             raise ValueError("Invalid card in inventory")
         if any(type(item) is not Certificate for item in certificates):
             raise ValueError("Invalid certificate in inventory")
         cards = cast(list[IDCard], cards)
         certificates = cast(list[Certificate], certificates)
-        index = data.current_id
+        index = inv.current_id
         if index is not None and not 0 <= index < len(cards):
             raise ValueError("Invalid current card index")
         hero = Hero.construct_from(
             params,
             position,
-            [OneTimeBonusLoader.load_from(item) for item in data.one_timers],
+            [OneTimeBonusLoader.load_from(item) for item in inv.one_timers],
             cards,
             None if index is None else cards[index],
             certificates,

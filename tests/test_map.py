@@ -218,7 +218,7 @@ def test_interaction_notifies_termination_once(interaction, inactive):
     game_map.set_on_terminate_object(callback)
     interaction(game_map, actor, Position(1, 0), 7)
     interaction(game_map, actor, Position(1, 0), 7)
-    assert callback.call_args_list == ([call()] if inactive else [])
+    assert callback.call_args_list == ([call(0)] if inactive else [])
 
 
 def test_interaction_requires_callback(interaction):
@@ -268,7 +268,7 @@ def test_replacing_termination_callback():
     game_map.set_on_terminate_object(current)
     game_map.interact_direct(Position(1, 0), 7)
     previous.assert_not_called()
-    current.assert_called_once_with()
+    current.assert_called_once_with(0)
 
 
 @pytest.mark.parametrize(
@@ -368,14 +368,14 @@ def test_draw_visits_all_cells_in_order(states):
 
 
 def test_hero_attacks_enemy_and_removes_it_when_defeated():
-    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue())
+    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue(), 0, 100, 1.5)
     cells = [Cell.create_new(Position(x, 0)) for x in range(2)]
     cells[0].add_cell_object(hero)
     game_map = Map.create_from(2, 1, cells, hero, MagicMock(spec=IModelSubscriber))
     hero.set_map(game_map)
     callback = MagicMock()
     game_map.set_on_terminate_object(callback)
-    enemy = Monster(ActorParams(10, 0, 1, 1), Position(1, 0), game_map, SimpleMonsterStrategy())
+    enemy = Monster(ActorParams(10, 0, 1, 1), Position(1, 0), game_map, SimpleMonsterStrategy(), 10)
     assert game_map.add_object(enemy)
 
     assert hero.try_move(Direction.RIGHT)
@@ -383,11 +383,11 @@ def test_hero_attacks_enemy_and_removes_it_when_defeated():
     assert hero.get_position() == Position(0, 0)
     assert hero.try_move(Direction.RIGHT)
     assert cells[1].empty()
-    callback.assert_called_once()
+    callback.assert_called_once_with(10)
 
 
 def test_hero_collects_certificate_by_interacting():
-    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue())
+    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue(), 0, 100, 1.5)
     cells = [Cell.create_new(Position(x, 0)) for x in range(2)]
     cells[0].add_cell_object(hero)
     game_map = Map.create_from(2, 1, cells, hero, MagicMock(spec=IModelSubscriber))
@@ -408,7 +408,7 @@ def test_hero_collects_certificate_by_interacting():
 
 def test_consumable_applies_all_modifiers_and_is_removed():
     bonus = OneTimeBonus(ActorParams(5, 1, 2, 1))
-    hero = Hero(ActorParams(10, 1, 5, 1), Position(0, 0), [bonus], Queue())
+    hero = Hero(ActorParams(10, 1, 5, 1), Position(0, 0), [bonus], Queue(), 0, 100, 1.5)
 
     hero.use_one_timer(0)
 
@@ -419,7 +419,7 @@ def test_consumable_applies_all_modifiers_and_is_removed():
 
 def test_invalid_actions_do_not_consume_hero_turn():
     events: Queue[IEvent] = Queue()
-    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], events)
+    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], events, 0, 100, 1.5)
     cells = [Cell.create_new(Position(x, 0)) for x in range(2)]
     cells[0].add_cell_object(hero)
     game_map = Map.create_from(2, 1, cells, hero, MagicMock(spec=IModelSubscriber))
@@ -435,7 +435,7 @@ def test_invalid_actions_do_not_consume_hero_turn():
 
 
 def test_hero_death_does_not_notify_enemy_termination():
-    hero = Hero(ActorParams(5, 0, 1, 1), Position(0, 0), [], Queue())
+    hero = Hero(ActorParams(5, 0, 1, 1), Position(0, 0), [], Queue(), 0, 100, 1.5)
     cells = [Cell.create_new(Position(0, 0))]
     cells[0].add_cell_object(hero)
     game_map = Map.create_from(1, 1, cells, hero, MagicMock(spec=IModelSubscriber))
@@ -450,18 +450,18 @@ def test_hero_death_does_not_notify_enemy_termination():
 
 @pytest.mark.parametrize("boss", [False, True])
 def test_enemy_moves_towards_hero_then_attacks_with_remaining_actions(boss):
-    hero = Hero(ActorParams(20, 1, 5, 1), Position(2, 0), [], Queue())
+    hero = Hero(ActorParams(20, 1, 5, 1), Position(2, 0), [], Queue(), 0, 100, 1.5)
     builder = MapBuilder(3, 1)
     builder.add_hero(hero)
     game_map = builder.to_map(MagicMock(spec=IModelSubscriber))
-    game_map.set_on_terminate_object(lambda: None)
+    game_map.set_on_terminate_object(lambda _: None)
     hero.set_map(game_map)
     params = ActorParams(10, 0, 3, 2)
     strategy = SimpleMonsterStrategy()
     if boss:
-        enemy = BossMonster(params, Position(0, 0), game_map, strategy, CircleAttack(1, 3))
+        enemy = BossMonster(params, Position(0, 0), game_map, strategy, CircleAttack(1, 3), 10)
     else:
-        enemy = Monster(params, Position(0, 0), game_map, strategy)
+        enemy = Monster(params, Position(0, 0), game_map, strategy, 10)
     assert game_map.add_object(enemy)
 
     enemy.step()
@@ -475,15 +475,15 @@ def test_enemy_moves_towards_hero_then_attacks_with_remaining_actions(boss):
 
 
 def test_boss_executes_special_attack_chosen_by_strategy():
-    hero = Hero(ActorParams(20, 0, 5, 1), Position(1, 0), [], Queue())
+    hero = Hero(ActorParams(20, 0, 5, 1), Position(1, 0), [], Queue(), 0, 100, 1.5)
     builder = MapBuilder(2, 1)
     builder.add_hero(hero)
     game_map = builder.to_map(MagicMock(spec=IModelSubscriber))
-    game_map.set_on_terminate_object(lambda: None)
+    game_map.set_on_terminate_object(lambda _: None)
     strategy = MagicMock(spec=IMonsterStrategy)
     strategy.action.return_value = [MonsterAction(None)]
     boss = BossMonster(
-        ActorParams(30, 0, 3, 1), Position(0, 0), game_map, strategy, CircleAttack(1, 5)
+        ActorParams(30, 0, 3, 1), Position(0, 0), game_map, strategy, CircleAttack(1, 5), 10
     )
     assert game_map.add_object(boss)
 
@@ -493,12 +493,14 @@ def test_boss_executes_special_attack_chosen_by_strategy():
 
 
 def test_monster_stops_harming_hero_after_lethal_attack():
-    hero = Hero(ActorParams(3, 0, 5, 1), Position(1, 0), [], Queue())
+    hero = Hero(ActorParams(3, 0, 5, 1), Position(1, 0), [], Queue(), 0, 100, 1.5)
     builder = MapBuilder(2, 1)
     builder.add_hero(hero)
     game_map = builder.to_map(MagicMock(spec=IModelSubscriber))
-    game_map.set_on_terminate_object(lambda: None)
-    monster = Monster(ActorParams(10, 0, 3, 3), Position(0, 0), game_map, SimpleMonsterStrategy())
+    game_map.set_on_terminate_object(lambda _: None)
+    monster = Monster(
+        ActorParams(10, 0, 3, 3), Position(0, 0), game_map, SimpleMonsterStrategy(), 10
+    )
     assert game_map.add_object(monster)
 
     monster.step()
@@ -533,7 +535,7 @@ def test_interact_returns_false_for_unavailable_target(state):
 
 @pytest.mark.parametrize("succeeded", [False, True])
 def test_hero_try_move_returns_interaction_result(succeeded):
-    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue())
+    hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue(), 0, 100, 1.5)
     game_map = MagicMock(spec=Map)
     game_map.move.return_value = False
     game_map.interact.return_value = succeeded

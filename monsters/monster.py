@@ -10,7 +10,12 @@ from positioning import Direction, ICellObject, IMap, Position
 
 class Monster(IEnemy):
     def __init__(
-        self, params: ActorParams, position: Position, map: IMap, strategy: IMonsterStrategy, exp: int
+        self,
+        params: ActorParams,
+        position: Position,
+        map: IMap,
+        strategy: IMonsterStrategy,
+        exp: int,
     ):
         self._params = params
         self._position = position

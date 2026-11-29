@@ -1,3 +1,4 @@
+import random
 from collections.abc import Iterator
 from queue import Queue
 
@@ -75,6 +76,21 @@ class Hero(IActor, ICellObject):
     def get_multiplier(self) -> float:
         """Return multiplier to level threshold"""
         return self._multiplier
+
+    def add_exp(self, amount: int) -> None:
+        """Add experience and level up if threshold is reached."""
+        self._exp += amount
+        while self._exp >= self._level_threshold:
+            self._exp -= self._level_threshold
+            self._level_threshold = int(self._level_threshold * self._multiplier)
+            adds = [0 for i in range(4)]
+            adds[random.randint(0, 3)] = 1
+            self._params = ActorParams(
+                self._params.health + adds[0] * 5,
+                self._params.defence + adds[1] * 2,
+                self._params.attack + adds[2] * 2,
+                self._params.speed + adds[3],
+            )
 
     # Cell object methods
 
