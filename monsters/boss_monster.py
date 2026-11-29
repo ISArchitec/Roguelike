@@ -14,7 +14,7 @@ class BossMonster(IEnemy):
         map: IMap,
         strategy: IMonsterStrategy,
         attack: IAreaAttack,
-        exp: int
+        exp: int,
     ):
         self._params = params
         self._position = position

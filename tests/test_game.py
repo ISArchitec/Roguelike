@@ -406,10 +406,15 @@ def test_game_termination_callback_awards_experience():
 
     # Create game with real hero and map
     from generation import CommonLevelGenerator, MonsterParamsGenerator, MonsterStrategyGenerator
+
     generator = CommonLevelGenerator(
-        60, 40, (3, 3), (2, 2), (1, 1),
+        60,
+        40,
+        (3, 3),
+        (2, 2),
+        (1, 1),
         MonsterParamsGenerator([ActorParams(10, 1, 3, 2)]),
-        MonsterStrategyGenerator([SimpleMonsterStrategy()], {"simple": 10})
+        MonsterStrategyGenerator([SimpleMonsterStrategy()], {"simple": 10}),
     )
 
     Game(

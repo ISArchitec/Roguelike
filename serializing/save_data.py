@@ -427,19 +427,13 @@ class SaveDataCodec:
             confusion_turns=SaveDataCodec._integer(data["confusion_turns"])
             if "confusion_turns" in data
             else None,
-            exp=(
-                SaveDataCodec._integer(data["exp"])
-                if "exp" in data
-                else 0
-            ),
+            exp=(SaveDataCodec._integer(data["exp"]) if "exp" in data else 0),
             level_threshold=(
                 SaveDataCodec._integer(data["level_threshold"])
                 if "level_threshold" in data
                 else None
             ),
-            multiplier=(
-                SaveDataCodec._float(data["multiplier"]) if "multiplier" in data else None
-            ),
+            multiplier=(SaveDataCodec._float(data["multiplier"]) if "multiplier" in data else None),
         )
 
     @staticmethod
