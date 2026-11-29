@@ -10,6 +10,7 @@ from generation import (
 )
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
 from monsters import IMonsterStrategy
+from play_cycle import GlobalConfig
 from serializing.save_data import (
     AttackData,
     GeneratorData,
@@ -65,11 +66,14 @@ class RandomLevelGeneratorLoader:
     @staticmethod
     def load_from(data: GeneratorData) -> ILevelGenerator:
         """Recreate a supported generator from its saved configuration."""
-        from play_cycle import GlobalConfig
+        config = GlobalConfig.get_instance()
 
         params_gen = MonsterParamsGenerator([item.to_params() for item in data.params_pool])
+        monster_exp = config.get_monster_exp_by_strategy()
+        boss_exp = config.get_boss_exp_by_strategy()
         strategy_gen = MonsterStrategyGenerator(
-            [RandomLevelGeneratorLoader._load_strategy(item) for item in data.strategies_pool]
+            [RandomLevelGeneratorLoader._load_strategy(item) for item in data.strategies_pool],
+            monster_exp,
         )
         if data.type is LevelGeneratorType.COMMON:
             if (
@@ -85,13 +89,12 @@ class RandomLevelGeneratorLoader:
             if saved_boss is None:
                 if saved_level is not None:
                     raise ValueError("Invalid level in section")
-                config = GlobalConfig.get_instance()
                 boss_generator = BossLevelGenerator(
                     data.width,
                     data.height,
                     data.hallway_width_range.minimum,
                     MonsterParamsGenerator(config.get_boss_param_pool()),
-                    MonsterStrategyGenerator([SimpleMonsterStrategy()]),
+                    MonsterStrategyGenerator([SimpleMonsterStrategy()], boss_exp),
                     MonsterAttackGenerator(
                         [
                             config.get_boss_prizes(index).get_attack()
@@ -135,7 +138,7 @@ class RandomLevelGeneratorLoader:
                 data.height,
                 data.hallway_width,
                 params_gen,
-                strategy_gen,
+                MonsterStrategyGenerator([SimpleMonsterStrategy()], boss_exp),
                 MonsterAttackGenerator([item.to_attack() for item in data.attacks_pool]),
             )
         raise ValueError(f"Unsupported level generator: {data.type!r}")

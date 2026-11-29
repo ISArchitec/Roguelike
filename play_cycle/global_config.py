@@ -46,6 +46,14 @@ class GlobalConfig:
         """Return the pool of parameters for generated bosses."""
         return self._boss_param_pool
 
+    def get_monster_exp_by_strategy(self) -> dict[str, int]:
+        """Return the experience values for monsters by strategy name."""
+        return self._monster_exp_by_strategy
+
+    def get_boss_exp_by_strategy(self) -> dict[str, int]:
+        """Return the experience values for bosses by strategy name."""
+        return self._boss_exp_by_strategy
+
     def get_object_view(self, obj: ICellObject) -> str:
         """Return the display symbol for the object's exact type."""
         return self._object_view[type(obj)]
@@ -154,6 +162,14 @@ class GlobalConfig:
             self._read_params(params) for params in data["monster_param_pool"]
         ]
         self._boss_param_pool = [self._read_params(params) for params in data["boss_param_pool"]]
+        self._monster_exp_by_strategy = {
+            k: self._read_int(v, f"monster exp for strategy {k}", 0)
+            for k, v in data.get("monster_exp_by_strategy", {}).items()
+        }
+        self._boss_exp_by_strategy = {
+            k: self._read_int(v, f"boss exp for strategy {k}", 0)
+            for k, v in data.get("boss_exp_by_strategy", {}).items()
+        }
         object_types = {
             "hero": Hero,
             "monster": Monster,

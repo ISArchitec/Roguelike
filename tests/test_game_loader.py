@@ -69,7 +69,7 @@ def game():
             (2, 2),
             (1, 2),
             MonsterParamsGenerator([ActorParams(10, 1, 3, 2)]),
-            MonsterStrategyGenerator([SimpleMonsterStrategy()]),
+            MonsterStrategyGenerator([SimpleMonsterStrategy()], {"simple": 10}),
         ),
         game_map,
         [enemy, boss],
@@ -122,7 +122,7 @@ def test_save_file_restores_level_progress_and_boss_generator(game, tmp_path):
         40,
         3,
         MonsterParamsGenerator([ActorParams(30, 2, 6, 1)]),
-        MonsterStrategyGenerator([SimpleMonsterStrategy()]),
+        MonsterStrategyGenerator([SimpleMonsterStrategy()], {"simple": 25}),
         MonsterAttackGenerator([CircleAttack(1, 5)]),
     )
     generator.level_in_section = 4
@@ -349,7 +349,7 @@ def test_failed_replace_preserves_previous_save(game, tmp_path):
 @pytest.fixture(params=["common", "boss"])
 def level_generator(request):
     params = MonsterParamsGenerator([ActorParams(5, 1, 2, 3), ActorParams(8, 2, 4, 1)])
-    strategy = MonsterStrategyGenerator([SimpleMonsterStrategy()])
+    strategy = MonsterStrategyGenerator([SimpleMonsterStrategy()], {"simple": 10})
     if request.param == "common":
         return CommonLevelGenerator(60, 40, (3, 3), (2, 2), (2, 2), params, strategy)
     attacks = MonsterAttackGenerator(

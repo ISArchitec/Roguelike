@@ -20,7 +20,6 @@ class CommonLevelGenerator(ILevelGenerator):
         enemies_range: tuple[int, int],
         params_gen: MonsterParamsGenerator,
         strategy_gen: MonsterStrategyGenerator,
-        exp: int = 10,
     ):
         from generation.boss_level_generator import BossLevelGenerator
 
@@ -31,7 +30,6 @@ class CommonLevelGenerator(ILevelGenerator):
         self.enemies_range = enemies_range
         self.params_gen = params_gen
         self.strategy_gen = strategy_gen
-        self.exp = exp
         self.boss_generator: BossLevelGenerator | None = None
         self.level_in_section = 0
         self.legacy_progress = False
@@ -97,12 +95,13 @@ class CommonLevelGenerator(ILevelGenerator):
             while (x, y) in occupied_positions:
                 x = random.randint(0, self.map_width - 1)
                 y = random.randint(corner_y - hallway_width, corner_y - 1)
+            strategy, exp = self.strategy_gen.generate_monster_strategy()
             enemy = Monster(
                 self.params_gen.generate_monster_params(section_number),
                 Position(x, y),
                 map,
-                self.strategy_gen.generate_monster_strategy(),
-                self.exp,
+                strategy,
+                exp,
             )
             if not map.add_object(enemy):
                 raise ValueError("Cannot place enemy on the map")

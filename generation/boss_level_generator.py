@@ -18,7 +18,6 @@ class BossLevelGenerator(ILevelGenerator):
         params_gen: MonsterParamsGenerator,
         strategy_gen: MonsterStrategyGenerator,
         attack_gen: MonsterAttackGenerator,
-        exp: int = 10,
     ):
         self.map_width = width
         self.map_height = height
@@ -26,7 +25,6 @@ class BossLevelGenerator(ILevelGenerator):
         self.params_gen = params_gen
         self.strategy_gen = strategy_gen
         self.attack_gen = attack_gen
-        self.exp = exp
 
     def generate_level(
         self, section_number: int, hero: Hero, console: IModelSubscriber
@@ -46,14 +44,15 @@ class BossLevelGenerator(ILevelGenerator):
         hero.set_position(Position(self.map_width // 2, 0))
         map_builder.add_hero(hero)
         map = map_builder.to_map(console)
+        strategy, exp = self.strategy_gen.generate_monster_strategy()
         enemies = [
             BossMonster(
                 self.params_gen.generate_monster_params(section_number),
                 Position(self.map_width // 2, self.map_height - 1),
                 map,
-                self.strategy_gen.generate_monster_strategy(),
+                strategy,
                 self.attack_gen.generate_monster_attack(),
-                self.exp,
+                exp,
             )
         ]
         if not map.add_object(enemies[0]):

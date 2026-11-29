@@ -22,3 +22,6 @@ class SimpleMonsterStrategy(IMonsterStrategy):
             return []
         directions = path[:speed] if speed < len(path) else path + [path[-1]] * (speed - len(path))
         return [MonsterAction(direction) for direction in directions]
+
+    def get_name(self) -> str:
+        return "simple"
