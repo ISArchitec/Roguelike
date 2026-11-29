@@ -86,6 +86,14 @@ class GlobalConfig:
         """Return the size of the initial bonus pool."""
         return len(self._initial_thing_pool)
 
+    def get_start_threshold(self) -> int:
+        """Return threshold to first level up"""
+        return self._start_threshold
+
+    def get_multiplier(self) -> float:
+        """Return multiplier for level up"""
+        return self._multiplier
+
     def register_save(self, save_date: datetime) -> None:
         """Register a timezone-aware save date as valid."""
         if save_date.tzinfo is None or save_date.utcoffset() is None:
@@ -173,6 +181,8 @@ class GlobalConfig:
             raise ValueError(
                 "Initial thing pool cannot be empty when initial thing count is positive"
             )
+        self._start_threshold = int(data["level_params"]["start_threshold"])
+        self._multiplier = float(data["level_params"]["multiplier"])
 
     @staticmethod
     def _read_int(value, name: str, minimum: int | None = None) -> int:

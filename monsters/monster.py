@@ -10,12 +10,13 @@ from positioning import Direction, ICellObject, IMap, Position
 
 class Monster(IEnemy):
     def __init__(
-        self, params: ActorParams, position: Position, map: IMap, strategy: IMonsterStrategy
+        self, params: ActorParams, position: Position, map: IMap, strategy: IMonsterStrategy, exp: int
     ):
         self._params = params
         self._position = position
         self._map = map
         self._strategy = strategy
+        self._exp = exp
 
     def get_position(self):
         """Return the monster's current position."""
@@ -32,6 +33,10 @@ class Monster(IEnemy):
     def get_map(self) -> IMap:
         """Return the map containing the monster."""
         return self._map
+
+    def get_exp(self) -> int:
+        """Return amount of experience, that player get after defeting this monster"""
+        return self._exp
 
     def set_map(self, map: IMap):
         """Set the map used for the monster's actions."""

@@ -106,5 +106,9 @@
       "attack": 2,
       "speed": 0
     }
-  ]
+  ],
+  "level_params": {
+    "start_threshold": 100,
+    "multiplier": 1.5
+  }
 }

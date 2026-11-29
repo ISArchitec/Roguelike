@@ -63,7 +63,7 @@ class Game:
         config = GlobalConfig.get_instance()
         params = config.get_initial_hero_params()
         one_timers = Game._create_initial_inventory(config)
-        hero = Hero(params, Position(0, 0), one_timers, event_queue)
+        hero = Hero(params, Position(0, 0), one_timers, event_queue, 0, config.get_start_threshold(), config.get_multiplier())
         map, enemies, is_section_end = level_generator.generate_level(0, hero, console)
         hero.set_map(map)
         save_date = datetime.now(UTC)

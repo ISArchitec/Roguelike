@@ -159,10 +159,13 @@ class ActorData:
     params: ParamsData
     position: PositionData
     wrapped: bool
+    exp: int
     inventory: InventoryData | None = None
     strategy: StrategyType | None = None
     attack: AttackData | None = None
     confusion_turns: int | None = None
+    level_threshold: int | None = None
+    multiplier: float | None = None
 
 
 @dataclass

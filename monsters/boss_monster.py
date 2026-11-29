@@ -14,12 +14,14 @@ class BossMonster(IEnemy):
         map: IMap,
         strategy: IMonsterStrategy,
         attack: IAreaAttack,
+        exp: int
     ):
         self._params = params
         self._position = position
         self._map = map
         self._strategy = strategy
         self._attack = attack
+        self._exp = exp
 
     def get_position(self):
         """Return the boss's current position."""
@@ -40,6 +42,10 @@ class BossMonster(IEnemy):
     def get_attack(self) -> IAreaAttack:
         """Return the boss's special attack."""
         return self._attack
+
+    def get_exp(self) -> int:
+        """Return amount of experience, that player get after defeting this boss"""
+        return self._exp
 
     def set_map(self, map: IMap):
         """Set the map used for the boss's actions."""
