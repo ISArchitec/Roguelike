@@ -19,9 +19,24 @@ class CommonLevelGenerator {
 class BossLevelGenerator {
     + generate_level(section_number: Int, hero: Hero, console: IModelSubscriber): (Map, List<IEnemy>, Bool)
 }
+class MonsterParamsGenerator {
+    + generate_monster_params(section_number: Int): ActorParams
+}
+class MonsterStrategyGenerator {
+    - exp_by_strategy: Map<String, Int>
+    + generate_monster_strategy(): (IMonsterStrategy, Int)
+}
+class MonsterAttackGenerator {
+    + generate_monster_attack(): IAreaAttack
+}
 CommonLevelGenerator ..|> ILevelGenerator
 BossLevelGenerator ..|> ILevelGenerator
 CommonLevelGenerator --> BossLevelGenerator : пятый уровень секции
+CommonLevelGenerator --> MonsterParamsGenerator
+CommonLevelGenerator --> MonsterStrategyGenerator
+BossLevelGenerator --> MonsterParamsGenerator
+BossLevelGenerator --> MonsterStrategyGenerator
+BossLevelGenerator --> MonsterAttackGenerator
 }
 
 package game {
@@ -116,8 +131,11 @@ class Hero {
     - inventory: Inventory
     - event_queue: Queue<IEvent>
     - map: Optional<IMap>
-    + constructor(params: ActorParams, position: Position, one_timers: List<OneTimeBonus>, event_queue: Queue<IEvent>)
-    {static} + construct_from(params, position, one_timers, id_cards, current_id, certificates, event_queue): Hero
+    - exp: Int
+    - level_threshold: Int
+    - multiplier: Float
+    + constructor(params: ActorParams, position: Position, one_timers: List<OneTimeBonus>, event_queue: Queue<IEvent>, exp: Int, level_threshold: Int, multiplier: Float)
+    {static} + construct_from(params, position, one_timers, id_cards, current_id, certificates, event_queue, exp, level_threshold, multiplier): Hero
     + set_map(map: IMap)
     + step()
     + try_move(direction: Direction): Bool
@@ -133,6 +151,10 @@ class Hero {
     + use_id_card(index: Int)
     + add_id_card(card: IDCard)
     + add_certificate(certificate: Certificate)
+    + get_exp(): Int
+    + get_exp_to_next_level(): Int
+    + get_multiplier(): Float
+    + add_exp(amount: Int): void
 }
 class Inventory {
     + get_one_time_bonuses(): Iterator<OneTimeBonus>
@@ -224,14 +246,16 @@ interface IMonsterStrategy {
     + action(map: IMap, monster_position: Position, hero_position: Position, special_attack: Optional<IAreaAttack>, speed: Int): List<MonsterAction>
 }
 class Monster {
-    + constructor(params: ActorParams, position: Position, map: IMap, strategy: IMonsterStrategy)
+    + constructor(params: ActorParams, position: Position, map: IMap, strategy: IMonsterStrategy, exp: Int)
     + step()
     + set_map(map: IMap)
+    + get_exp(): Int
 }
 class BossMonster {
-    + constructor(params: ActorParams, position: Position, map: IMap, strategy: IMonsterStrategy, attack: IAreaAttack)
+    + constructor(params: ActorParams, position: Position, map: IMap, strategy: IMonsterStrategy, attack: IAreaAttack, exp: Int)
     + step()
     + set_map(map: IMap)
+    + get_exp(): Int
 }
 class ConfusingDecorator {
     - enemy: IEnemy
@@ -284,6 +308,9 @@ class GlobalConfig {
     + get_special_thing(index: Int): OneTimeBonus
     + get_initial_thing_count(): Int
     + get_initial_thing_pool_size(): Int
+    + get_monster_exp_by_strategy(): Map<String, Int>
+    + get_boss_exp_by_strategy(): Map<String, Int>
+    + get_level_params(): (Int, Float)
     + register_save(save_date: datetime)
     + is_save_actual(save_date: datetime): Bool
     + invalidate_save(save_date: datetime)
