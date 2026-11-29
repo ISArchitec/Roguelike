@@ -435,6 +435,8 @@ def test_game_termination_callback_awards_experience():
     # Get the termination callback from the map's internal attribute
     terminate = game_map._on_terminate_object
 
+    assert terminate is not None
+
     # Initially no exp
     assert hero.get_exp() == 0
 
