@@ -43,7 +43,10 @@ class IActorLoader:
                 params,
                 position,
                 False,
+                actor.get_exp(),
                 inventory=IActorLoader._save_inventory(actor),
+                level_threshold=actor.get_level_threshold(),
+                multiplier=actor.get_multiplier(),
             )
         if type(actor.get_strategy()) is not SimpleMonsterStrategy:
             raise ValueError(f"Unsupported monster strategy: {type(actor.get_strategy()).__name__}")
@@ -54,6 +57,7 @@ class IActorLoader:
                 params,
                 position,
                 wrapped,
+                actor.get_exp(),
                 strategy=StrategyType.SIMPLE,
                 attack=AttackData.from_attack(actor.get_attack()),
             )
@@ -62,6 +66,7 @@ class IActorLoader:
             params,
             position,
             wrapped,
+            actor.get_exp(),
             strategy=StrategyType.SIMPLE,
             confusion_turns=confusion_turns,
         )
@@ -80,6 +85,7 @@ class IActorLoader:
     ) -> IActor:
         """Restore an actor, using a map when restoring an enemy."""
         params = data.params.to_params()
+        exp = data.exp
         position = PositionLoader.load_from(data.position)
         if data.type is ActorType.HERO:
             if (
@@ -88,9 +94,11 @@ class IActorLoader:
                 or data.attack is not None
                 or data.wrapped
                 or data.confusion_turns is not None
+                or data.level_threshold is None
+                or data.multiplier is None
             ):
                 raise ValueError("Invalid hero data")
-            return IActorLoader._load_hero(data.inventory, params, position, event_queue)
+            return IActorLoader._load_hero(data, params, position, event_queue)
         if data.inventory is not None or data.strategy is not StrategyType.SIMPLE:
             raise ValueError("Invalid monster data")
         if data.confusion_turns is not None and (not data.wrapped or data.confusion_turns <= 0):
@@ -102,10 +110,12 @@ class IActorLoader:
         strategy = SimpleMonsterStrategy()
         if data.type is ActorType.MONSTER and data.attack is None:
             return IActorLoader._wrap(
-                Monster(params, position, game_map, strategy), data.wrapped, data.confusion_turns
+                Monster(params, position, game_map, strategy, exp),
+                data.wrapped,
+                data.confusion_turns,
             )
         if data.type is ActorType.BOSS and data.attack is not None:
-            return BossMonster(params, position, game_map, strategy, data.attack.to_attack())
+            return BossMonster(params, position, game_map, strategy, data.attack.to_attack(), exp)
         raise ValueError("Invalid actor type or attack")
 
     @staticmethod
@@ -124,25 +134,29 @@ class IActorLoader:
 
     @staticmethod
     def _load_hero(data, params, position, event_queue):
-        cards = [ICellObjectLoader.load_from(item) for item in data.id_cards]
-        certificates = [ICellObjectLoader.load_from(item) for item in data.certificates]
+        inv = data.inventory
+        cards = [ICellObjectLoader.load_from(item) for item in inv.id_cards]
+        certificates = [ICellObjectLoader.load_from(item) for item in inv.certificates]
         if any(type(card) is not IDCard for card in cards):
             raise ValueError("Invalid card in inventory")
         if any(type(item) is not Certificate for item in certificates):
             raise ValueError("Invalid certificate in inventory")
         cards = cast(list[IDCard], cards)
         certificates = cast(list[Certificate], certificates)
-        index = data.current_id
+        index = inv.current_id
         if index is not None and not 0 <= index < len(cards):
             raise ValueError("Invalid current card index")
         hero = Hero.construct_from(
             params,
             position,
-            [OneTimeBonusLoader.load_from(item) for item in data.one_timers],
+            [OneTimeBonusLoader.load_from(item) for item in inv.one_timers],
             cards,
             None if index is None else cards[index],
             certificates,
             event_queue,
+            data.exp,
+            data.level_threshold,
+            data.multiplier,
         )
         if hero.is_inactive():
             raise ValueError("Cannot load a game after the hero has died")

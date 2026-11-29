@@ -95,11 +95,13 @@ class CommonLevelGenerator(ILevelGenerator):
             while (x, y) in occupied_positions:
                 x = random.randint(0, self.map_width - 1)
                 y = random.randint(corner_y - hallway_width, corner_y - 1)
+            strategy, exp = self.strategy_gen.generate_monster_strategy()
             enemy = Monster(
                 self.params_gen.generate_monster_params(section_number),
                 Position(x, y),
                 map,
-                self.strategy_gen.generate_monster_strategy(),
+                strategy,
+                exp,
             )
             if not map.add_object(enemy):
                 raise ValueError("Cannot place enemy on the map")

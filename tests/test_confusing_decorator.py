@@ -15,11 +15,13 @@ from positioning import Direction, IMap, Position
 
 
 def make_confused_monster(remaining_turns=3):
-    hero = Hero(ActorParams(20, 0, 1, 1), Position(0, 0), [], Queue())
+    hero = Hero(ActorParams(20, 0, 1, 1), Position(0, 0), [], Queue(), 0, 100, 1.5)
     builder = MapBuilder(3, 3)
     builder.add_hero(hero)
     game_map = builder.to_map(MagicMock(spec=IModelSubscriber))
-    monster = Monster(ActorParams(10, 0, 1, 1), Position(1, 1), game_map, SimpleMonsterStrategy())
+    monster = Monster(
+        ActorParams(10, 0, 1, 1), Position(1, 1), game_map, SimpleMonsterStrategy(), 10
+    )
     confused = ConfusingDecorator(monster, remaining_turns)
     game_map.add_object(confused)
     return game_map, monster, confused
@@ -130,16 +132,16 @@ def test_step_moves_confused_monster_on_real_map():
 
 
 def test_step_surrounded_by_actors_neither_moves_nor_attacks():
-    hero = Hero(ActorParams(20, 0, 1, 1), Position(1, 0), [], Queue())
+    hero = Hero(ActorParams(20, 0, 1, 1), Position(1, 0), [], Queue(), 0, 100, 1.5)
     builder = MapBuilder(3, 3)
     builder.add_hero(hero)
     game_map = builder.to_map(MagicMock(spec=IModelSubscriber))
     strategy = SimpleMonsterStrategy()
-    monster = Monster(ActorParams(10, 0, 5, 4), Position(1, 1), game_map, strategy)
+    monster = Monster(ActorParams(10, 0, 5, 4), Position(1, 1), game_map, strategy, 10)
     confused = ConfusingDecorator(monster, 2)
     game_map.add_object(confused)
     neighbors = [
-        Monster(ActorParams(10, 0, 1, 1), position, game_map, strategy)
+        Monster(ActorParams(10, 0, 1, 1), position, game_map, strategy, 10)
         for position in (Position(0, 1), Position(2, 1), Position(1, 2))
     ]
     for neighbor in neighbors:

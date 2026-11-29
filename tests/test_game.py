@@ -265,9 +265,9 @@ def test_next_level_resets_victory(dependencies, build_game):
 def test_termination_callback_counts_enemy_then_reward(dependencies, build_game):
     game = build_game()
     terminate = dependencies.game_map.set_on_terminate_object.call_args.args[0]
-    terminate()
+    terminate(10)
     assert not game.has_won_level()
-    terminate()
+    terminate(0)
     assert game.has_won_level()
 
 
@@ -297,3 +297,159 @@ def test_full_map_rejects_reward(dependencies, build_game):
     with pytest.raises(ValueError, match="No free cell is available"):
         game.run_game()
     assert dependencies.game_map.add_object.call_count == 4
+
+
+def test_hero_gains_experience_and_levels_up():
+    """Test that hero gains experience and increases stats when threshold is reached."""
+    hero = Hero(
+        ActorParams(20, 1, 5, 1),
+        Position(0, 0),
+        [],
+        Queue(),
+        0,  # exp
+        100,  # exp_to_next_level (start_threshold from config)
+        1.5,  # exp_multiplier from config
+    )
+
+    # Initially at first threshold
+    assert hero.get_exp() == 0
+    assert hero.get_level_threshold() == 100
+
+    # Gain some exp but not enough for level up
+    hero.add_exp(50)
+    assert hero.get_exp() == 50
+    assert hero.get_level_threshold() == 100
+
+    # Gain enough exp to reach threshold (50 + 50 = 100)
+    hero.add_exp(50)
+    assert hero.get_exp() == 0  # exp reset after reaching threshold
+    # New threshold: 100 * 1.5 = 150
+    assert hero.get_level_threshold() == 150
+    # Stats increased - one random stat gets a bonus
+    params = hero.get_params()
+    assert params.health >= 20  # original health + possible bonus
+    assert params.defence >= 1  # original defence + possible bonus
+    assert params.attack >= 5  # original attack + possible bonus
+    assert params.speed >= 1  # original speed + possible bonus
+
+    # Gain exp for another threshold (150 exp needed)
+    hero.add_exp(150)
+    assert hero.get_exp() == 0
+    # New threshold: 150 * 1.5 = 225
+    assert hero.get_level_threshold() == 225
+    params = hero.get_params()
+    assert params.health >= 20
+    assert params.defence >= 1
+    assert params.attack >= 5
+    assert params.speed >= 1
+
+
+def test_hero_multiple_thresholds_at_once():
+    """Test that hero can cross multiple thresholds from a single large exp gain."""
+    hero = Hero(
+        ActorParams(20, 1, 5, 1),
+        Position(0, 0),
+        [],
+        Queue(),
+        0,
+        100,
+        1.5,
+    )
+
+    # Gain enough exp for 3 thresholds at once (100 + 150 + 225 = 475)
+    hero.add_exp(475)
+    assert hero.get_exp() == 0
+    # Threshold after 3 increases: 225 * 1.5 = 337 (rounded down to 337)
+    assert hero.get_level_threshold() == 337
+    params = hero.get_params()
+    assert params.health >= 20
+    assert params.defence >= 1
+    assert params.attack >= 5
+    assert params.speed >= 1
+
+
+def test_game_termination_callback_awards_experience():
+    """Test that the game's termination callback correctly awards experience to the hero."""
+    from unittest.mock import MagicMock
+
+    # Create a real hero with exp tracking
+    hero = Hero(
+        ActorParams(20, 1, 5, 1),
+        Position(0, 0),
+        [],
+        Queue(),
+        0,
+        100,
+        1.5,
+    )
+
+    # Create a mock map and console
+    console = MagicMock(spec=IModelSubscriber)
+    cells = [Cell.create_new(Position(0, 0)), Cell.create_new(Position(1, 0))]
+    cells[0].add_cell_object(hero)
+    game_map = Map.create_from(2, 1, cells, hero, console)
+    hero.set_map(game_map)
+
+    # Create mock enemies
+    from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
+    from monsters import Monster
+
+    enemy1 = Monster(
+        ActorParams(10, 0, 3, 1), Position(1, 0), game_map, SimpleMonsterStrategy(), 10
+    )
+    enemy2 = Monster(
+        ActorParams(10, 0, 3, 1), Position(0, 1), game_map, SimpleMonsterStrategy(), 15
+    )
+
+    game_map.add_object(enemy1)
+    game_map.add_object(enemy2)
+
+    # Create game with real hero and map
+    from generation import CommonLevelGenerator, MonsterParamsGenerator, MonsterStrategyGenerator
+
+    generator = CommonLevelGenerator(
+        60,
+        40,
+        (3, 3),
+        (2, 2),
+        (1, 1),
+        MonsterParamsGenerator([ActorParams(10, 1, 3, 2)]),
+        MonsterStrategyGenerator([SimpleMonsterStrategy()], {"simple": 10}),
+    )
+
+    Game(
+        0,
+        generator,
+        game_map,
+        [enemy1, enemy2],
+        0,
+        hero,
+        console,
+        2,
+        1,
+        False,
+        False,
+        datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+    # Get the termination callback from the map's internal attribute
+    terminate = game_map._on_terminate_object
+
+    assert terminate is not None
+
+    # Initially no exp
+    assert hero.get_exp() == 0
+
+    # Kill first enemy (10 exp)
+    terminate(10)
+    assert hero.get_exp() == 10
+    assert hero.get_level_threshold() == 100
+
+    # Kill second enemy (15 exp) - total 25 exp
+    terminate(15)
+    assert hero.get_exp() == 25
+
+    # Kill more enemies to reach threshold (need 75 more exp = 100 total)
+    terminate(75)
+    assert hero.get_exp() == 0  # Reset after reaching threshold
+    assert hero.get_level_threshold() == 150

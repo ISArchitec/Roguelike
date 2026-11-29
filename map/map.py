@@ -4,6 +4,7 @@ from collections.abc import Callable
 from game import IActor
 from hero import Hero
 from map.cell import Cell
+from monsters.enemy_interface import IEnemy
 from play_cycle import IModelSubscriber
 from positioning import Direction, ICellObject, IMap, Position
 
@@ -20,7 +21,7 @@ class Map(IMap):
         self._height = height
         self._cells = cells
         self._console = console
-        self._on_terminate_object: Callable[[], None] | None = None
+        self._on_terminate_object: Callable[[int], None] | None = None
         self._on_replace_object: Callable[[IActor, IActor], None] | None = None
         self._hero = hero
 
@@ -31,8 +32,10 @@ class Map(IMap):
         """Create a map from its dimensions, cells, hero, and event subscriber."""
         return Map(width, height, cells, hero, console)
 
-    def set_on_terminate_object(self, callback: Callable[[], None]) -> None:
-        """Set the callback invoked when a defeated object is removed."""
+    def set_on_terminate_object(self, callback: Callable[[int], None]) -> None:
+        """Set the callback invoked when a defeated object is removed.
+        The callback receives the exp value.
+        """
         self._on_terminate_object = callback
 
     def set_on_replace_object(self, callback: Callable[[IActor, IActor], None]) -> None:
@@ -188,9 +191,10 @@ class Map(IMap):
             raise RuntimeError("Object termination callback has not been set")
         replaced_obj = obj.interact(force)
         if obj.is_inactive():
+            exp = obj.get_exp() if isinstance(obj, IEnemy) else 0
             cell.remove_cell_object(obj)
             if obj is not self._hero:
-                self._on_terminate_object()
+                self._on_terminate_object(exp)
             return
         if replaced_obj is not obj:
             self.replace_object(obj, replaced_obj)

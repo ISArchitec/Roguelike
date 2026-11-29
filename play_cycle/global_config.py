@@ -46,6 +46,14 @@ class GlobalConfig:
         """Return the pool of parameters for generated bosses."""
         return self._boss_param_pool
 
+    def get_monster_exp_by_strategy(self) -> dict[str, int]:
+        """Return the experience values for monsters by strategy name."""
+        return self._monster_exp_by_strategy
+
+    def get_boss_exp_by_strategy(self) -> dict[str, int]:
+        """Return the experience values for bosses by strategy name."""
+        return self._boss_exp_by_strategy
+
     def get_object_view(self, obj: ICellObject) -> str:
         """Return the display symbol for the object's exact type."""
         return self._object_view[type(obj)]
@@ -85,6 +93,14 @@ class GlobalConfig:
     def get_initial_thing_pool_size(self) -> int:
         """Return the size of the initial bonus pool."""
         return len(self._initial_thing_pool)
+
+    def get_start_threshold(self) -> int:
+        """Return threshold to first level up"""
+        return self._start_threshold
+
+    def get_multiplier(self) -> float:
+        """Return multiplier for level up"""
+        return self._multiplier
 
     def register_save(self, save_date: datetime) -> None:
         """Register a timezone-aware save date as valid."""
@@ -146,6 +162,14 @@ class GlobalConfig:
             self._read_params(params) for params in data["monster_param_pool"]
         ]
         self._boss_param_pool = [self._read_params(params) for params in data["boss_param_pool"]]
+        self._monster_exp_by_strategy = {
+            k: self._read_int(v, f"monster exp for strategy {k}", 0)
+            for k, v in data.get("monster_exp_by_strategy", {}).items()
+        }
+        self._boss_exp_by_strategy = {
+            k: self._read_int(v, f"boss exp for strategy {k}", 0)
+            for k, v in data.get("boss_exp_by_strategy", {}).items()
+        }
         object_types = {
             "hero": Hero,
             "monster": Monster,
@@ -173,6 +197,8 @@ class GlobalConfig:
             raise ValueError(
                 "Initial thing pool cannot be empty when initial thing count is positive"
             )
+        self._start_threshold = int(data["level_params"]["start_threshold"])
+        self._multiplier = float(data["level_params"]["multiplier"])
 
     @staticmethod
     def _read_int(value, name: str, minimum: int | None = None) -> int:

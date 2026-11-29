@@ -21,3 +21,8 @@ class IEnemy(IActor, ICellObject):
     def get_map(self) -> IMap:
         """Return the map on which the enemy acts."""
         pass
+
+    @abstractmethod
+    def get_exp(self) -> int:
+        """Return the map on which the enemy acts."""
+        pass

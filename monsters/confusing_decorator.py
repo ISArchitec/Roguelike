@@ -52,6 +52,10 @@ class ConfusingDecorator(IEnemy):
         """Return the wrapped monster's map."""
         return self._enemy.get_map()
 
+    def get_exp(self) -> int:
+        """Return the wrapped monster's exp."""
+        return self._enemy.get_exp()
+
     def step(self):
         """Attempt random moves and remove confusion after the final turn."""
         for _ in range(self._enemy.get_params().speed):

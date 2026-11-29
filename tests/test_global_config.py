@@ -41,6 +41,7 @@ def config_data():
         "certificates": [dict(PARAMS)],
         "initial_thing_pool": [dict(PARAMS)],
         "initial_thing_count": 1,
+        "level_params": {"start_threshold": 100, "multiplier": 1.5},
     }
 
 

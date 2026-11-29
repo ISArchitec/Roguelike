@@ -1,3 +1,4 @@
+import random
 from collections.abc import Iterator
 from queue import Queue
 
@@ -15,6 +16,9 @@ class Hero(IActor, ICellObject):
         position: Position,
         one_timers: list[OneTimeBonus],
         event_queue: Queue[IEvent],
+        exp: int,
+        level_threshold: int,
+        multiplier: float,
     ):
         self._params = params
         self._position = position
@@ -23,6 +27,9 @@ class Hero(IActor, ICellObject):
         self._map: IMap | None = None
         self._inventory = Inventory(self._one_timers, [], None, [])
         self._action_succeeded = True
+        self._exp = exp
+        self._level_threshold = level_threshold
+        self._multiplier = multiplier
 
     @classmethod
     def construct_from(
@@ -34,9 +41,12 @@ class Hero(IActor, ICellObject):
         current_id: IDCard | None,
         certificates: list[Certificate],
         event_queue: Queue[IEvent],
+        exp: int,
+        level_threshold: int,
+        multiplier: float,
     ):
         """Restore a hero with the given parameters, inventory, and event queue."""
-        hero = Hero(params, position, one_timers, event_queue)
+        hero = Hero(params, position, one_timers, event_queue, exp, level_threshold, multiplier)
         if current_id is not None:
             hero._inventory.use_id_card_direct(current_id)
         for card in id_cards:
@@ -52,6 +62,35 @@ class Hero(IActor, ICellObject):
     def set_action_succeeded(self, succeeded: bool) -> None:
         """Record whether the current action consumed one of the hero's actions."""
         self._action_succeeded = succeeded
+
+    # Leveling handling
+
+    def get_exp(self) -> int:
+        """Return exp, that hero has"""
+        return self._exp
+
+    def get_level_threshold(self) -> int:
+        """Return amount of exp to reach next level"""
+        return self._level_threshold
+
+    def get_multiplier(self) -> float:
+        """Return multiplier to level threshold"""
+        return self._multiplier
+
+    def add_exp(self, amount: int) -> None:
+        """Add experience and level up if threshold is reached."""
+        self._exp += amount
+        while self._exp >= self._level_threshold:
+            self._exp -= self._level_threshold
+            self._level_threshold = int(self._level_threshold * self._multiplier)
+            adds = [0 for i in range(4)]
+            adds[random.randint(0, 3)] = 1
+            self._params = ActorParams(
+                self._params.health + adds[0] * 5,
+                self._params.defence + adds[1] * 2,
+                self._params.attack + adds[2] * 2,
+                self._params.speed + adds[3],
+            )
 
     # Cell object methods
 

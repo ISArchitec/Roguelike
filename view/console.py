@@ -243,6 +243,8 @@ class Console(IModelSubscriber):
         try:
             config = GlobalConfig.get_instance()
             width, height = config.get_map_size()
+            monster_exp = config.get_monster_exp_by_strategy()
+            boss_exp = config.get_boss_exp_by_strategy()
             generator = CommonLevelGenerator(
                 width,
                 height,
@@ -250,14 +252,14 @@ class Console(IModelSubscriber):
                 (1, 1),
                 (2, 3),
                 MonsterParamsGenerator(config.get_monster_param_pool()),
-                MonsterStrategyGenerator([SimpleMonsterStrategy()]),
+                MonsterStrategyGenerator([SimpleMonsterStrategy()], monster_exp),
             )
             generator.boss_generator = BossLevelGenerator(
                 width,
                 height,
                 2,
                 MonsterParamsGenerator(config.get_boss_param_pool()),
-                MonsterStrategyGenerator([SimpleMonsterStrategy()]),
+                MonsterStrategyGenerator([SimpleMonsterStrategy()], boss_exp),
                 MonsterAttackGenerator(
                     [
                         config.get_boss_prizes(index).get_attack()

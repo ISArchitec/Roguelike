@@ -75,15 +75,18 @@ def test_monster_params_generator_chooses_from_pool():
 
 def test_monster_strategy_generator_returns_selected_strategy():
     strategies = [MagicMock(spec=IMonsterStrategy), MagicMock(spec=IMonsterStrategy)]
-    generator = MonsterStrategyGenerator(list(strategies))
+    strategies[0].get_name.return_value = "strategy1"
+    strategies[1].get_name.return_value = "strategy2"
+    generator = MonsterStrategyGenerator(list(strategies), {"strategy1": 5, "strategy2": 10})
 
     with patch(
         "generation.monster_strategy_generator.random.choice", return_value=strategies[1]
     ) as choice:
-        strategy = generator.generate_monster_strategy()
+        strategy, exp = generator.generate_monster_strategy()
 
     choice.assert_called_once_with(strategies)
     assert strategy is strategies[1]
+    assert exp == 10
 
 
 def test_monster_attack_generator_returns_selected_attack():
@@ -107,7 +110,7 @@ def test_common_level_generator_builds_map_places_hero_and_spawns_enemies():
     params_gen = MagicMock(spec=MonsterParamsGenerator)
     params_gen.generate_monster_params.return_value = params
     strategy_gen = MagicMock(spec=MonsterStrategyGenerator)
-    strategy_gen.generate_monster_strategy.return_value = strategy
+    strategy_gen.generate_monster_strategy.return_value = (strategy, 10)
     generator = CommonLevelGenerator(
         width=60,
         height=40,
@@ -159,7 +162,7 @@ def test_boss_level_generator_builds_map_places_hero_and_spawns_boss():
     params_gen = MagicMock(spec=MonsterParamsGenerator)
     params_gen.generate_monster_params.return_value = params
     strategy_gen = MagicMock(spec=MonsterStrategyGenerator)
-    strategy_gen.generate_monster_strategy.return_value = strategy
+    strategy_gen.generate_monster_strategy.return_value = (strategy, 25)
     attack_gen = MagicMock(spec=MonsterAttackGenerator)
     attack_gen.generate_monster_attack.return_value = attack
     generator = BossLevelGenerator(
@@ -200,7 +203,7 @@ def test_boss_level_generator_builds_map_places_hero_and_spawns_boss():
 
 def test_generator_restores_progress_before_boss():
     params_gen = MonsterParamsGenerator([ActorParams(10, 0, 3, 1)])
-    strategy_gen = MonsterStrategyGenerator([SimpleMonsterStrategy()])
+    strategy_gen = MonsterStrategyGenerator([SimpleMonsterStrategy()], {"simple": 10})
     boss = BossLevelGenerator(
         60, 40, 3, params_gen, strategy_gen, MonsterAttackGenerator([CircleAttack(1, 5)])
     )

@@ -254,7 +254,7 @@ def test_quit_mid_turn_processes_hero_death(configured_game, tmp_path):
     assert config is not None
 
     def create_game(generator, events, console):
-        hero = Hero(ActorParams(20, 0, 1, 2), Position(0, 0), [], events)
+        hero = Hero(ActorParams(20, 0, 1, 2), Position(0, 0), [], events, 0, 100, 1.5)
         cells = [Cell.create_new(Position(0, y)) for y in range(2)]
         cells[0].add_cell_object(hero)
         game_map = Map.create_from(1, 2, cells, hero, console)

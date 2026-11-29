@@ -17,3 +17,8 @@ class IMonsterStrategy(ABC):
     ) -> list[MonsterAction]:
         """Return monster actions based on the map, positions, attack, and speed."""
         pass
+
+    @abstractmethod
+    def get_name(self) -> str:
+        """Return the unique name of this strategy."""
+        pass

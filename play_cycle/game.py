@@ -63,7 +63,15 @@ class Game:
         config = GlobalConfig.get_instance()
         params = config.get_initial_hero_params()
         one_timers = Game._create_initial_inventory(config)
-        hero = Hero(params, Position(0, 0), one_timers, event_queue)
+        hero = Hero(
+            params,
+            Position(0, 0),
+            one_timers,
+            event_queue,
+            0,
+            config.get_start_threshold(),
+            config.get_multiplier(),
+        )
         map, enemies, is_section_end = level_generator.generate_level(0, hero, console)
         hero.set_map(map)
         save_date = datetime.now(UTC)
@@ -206,13 +214,15 @@ class Game:
         """Return whether a reward has been placed on this level."""
         return self._reward_placed
 
-    def _count_down_on_terminate(self) -> None:
+    def _count_down_on_terminate(self, exp: int) -> None:
         if self._enemy_count == 0:
             if self._thing_got == 0:
                 raise ValueError("nothing to count")
             self._thing_got -= 1
         else:
             self._enemy_count -= 1
+        if exp > 0:
+            self._hero.add_exp(exp)
 
     def _replace_actor(self, old: IActor, new: IActor) -> None:
         index = self._actor_indices.get(id(old))

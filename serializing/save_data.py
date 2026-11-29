@@ -159,10 +159,13 @@ class ActorData:
     params: ParamsData
     position: PositionData
     wrapped: bool
+    exp: int = 0
     inventory: InventoryData | None = None
     strategy: StrategyType | None = None
     attack: AttackData | None = None
     confusion_turns: int | None = None
+    level_threshold: int | None = None
+    multiplier: float | None = None
 
 
 @dataclass
@@ -291,6 +294,12 @@ class SaveDataCodec:
         return value
 
     @staticmethod
+    def _float(value) -> float:
+        if type(value) not in (int, float):
+            raise ValueError("Invalid save value")
+        return float(value)
+
+    @staticmethod
     def _boolean(value) -> bool:
         if type(value) is not bool:
             raise ValueError("Invalid save value")
@@ -383,15 +392,27 @@ class SaveDataCodec:
     @staticmethod
     def _actor(data) -> ActorData:
         common = {"type", "params", "position"}
-        SaveDataCodec._fields(
-            data,
-            common,
-            frozenset({"inventory", "strategy", "attack", "wrapped", "confusion_turns"}),
+        optional = frozenset(
+            {
+                "inventory",
+                "strategy",
+                "attack",
+                "wrapped",
+                "confusion_turns",
+                "exp",
+                "level_threshold",
+                "multiplier",
+            }
         )
+        SaveDataCodec._fields(data, common, optional)
         kind = ActorType(SaveDataCodec._string(data["type"]))
         required = common | ({"inventory"} if kind is ActorType.HERO else {"strategy"})
         if kind is ActorType.BOSS:
             required.add("attack")
+        if kind is ActorType.HERO:
+            required |= {"exp", "level_threshold", "multiplier"}
+        else:
+            required.add("exp")
         SaveDataCodec._fields(data, required, frozenset({"wrapped", "confusion_turns"}))
         return ActorData(
             kind,
@@ -406,6 +427,13 @@ class SaveDataCodec:
             confusion_turns=SaveDataCodec._integer(data["confusion_turns"])
             if "confusion_turns" in data
             else None,
+            exp=(SaveDataCodec._integer(data["exp"]) if "exp" in data else 0),
+            level_threshold=(
+                SaveDataCodec._integer(data["level_threshold"])
+                if "level_threshold" in data
+                else None
+            ),
+            multiplier=(SaveDataCodec._float(data["multiplier"]) if "multiplier" in data else None),
         )
 
     @staticmethod

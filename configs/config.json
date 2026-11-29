@@ -26,6 +26,12 @@
       "speed": 1
     }
   ],
+  "monster_exp_by_strategy": {
+    "simple": 10
+  },
+  "boss_exp_by_strategy": {
+    "simple": 100
+  },
   "object_view": {
     "hero": "@",
     "monster": "m",
@@ -106,5 +112,9 @@
       "attack": 2,
       "speed": 0
     }
-  ]
+  ],
+  "level_params": {
+    "start_threshold": 100,
+    "multiplier": 1.5
+  }
 }

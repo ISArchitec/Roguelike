@@ -54,4 +54,6 @@ Save --> Menu : Выход / save_to_file()
 Victory --> Menu
 Defeat --> Menu
 
+note right of Level : При убийстве врага:\n  1. Map вызывает on_terminate_object(exp)\n  2. Game вызывает Hero.add_exp(exp)\n  3. При достижении порога:\n     - exp сбрасывается\n     - threshold *= multiplier (1.5)\n     - случайный стат: +5 HP, +2 DEF, +2 ATK или +1 SPD
+
 @enduml
