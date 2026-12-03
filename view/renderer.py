@@ -9,6 +9,7 @@ from typing import TextIO
 from bonuses import Certificate, IDCard
 from hero import Hero
 from monsters import BossMonster, Monster
+from monsters.confusing_decorator import ConfusingDecorator
 from play_cycle import GlobalConfig
 from play_cycle.game import Game
 from positioning import ICellObject
@@ -18,6 +19,9 @@ _CYAN = "\x1b[96m"
 _DIM = "\x1b[90m"
 _WALL = "\x1b[34m"
 _RED = "\x1b[91m"
+_ORANGE = "\x1b[38;5;208m"
+_BLUE = "\x1b[94m"
+_WHITE = "\x1b[97m"
 _GOLD = "\x1b[93m"
 _GREEN = "\x1b[92m"
 _TILE_WIDTH = 3
@@ -59,7 +63,9 @@ def _sprite(obj: ICellObject, symbol: str) -> tuple[tuple[str, str, str], str, s
     if isinstance(obj, BossMonster):
         return ("/#\\", f"[{symbol}]", "\\#/"), "босс", _RED
     if isinstance(obj, Monster):
-        return ("/^\\", f"|{symbol}|", "\\_/"), "враг", _RED
+        colors = {"simple": _RED, "passive": _WHITE, "cowardly": _BLUE}
+        color = colors.get(obj.get_strategy().get_name(), _RED)
+        return ("/^\\", f"|{symbol}|", "\\_/"), "враг", color
     if isinstance(obj, Certificate):
         return ("+-+", f"|{symbol}|", "+-+"), "справка", _GREEN
     if isinstance(obj, IDCard):
@@ -96,11 +102,17 @@ def render(game: Game, actions_used: int, cooldown: str, messages: list[str], co
             elif obj is None:
                 sprite, color = _FLOOR_TILES[(x * 13 + y * 7) % len(_FLOOR_TILES)], _DIM
             else:
+                confused = False
+                if isinstance(obj, ConfusingDecorator):
+                    confused = True
+                    obj = obj.unwrap()
                 try:
                     symbol = config.get_object_view(obj)[:1] or "?"
                 except KeyError:
                     symbol = "?"
                 sprite, _, color = _sprite(obj, symbol)
+                if confused:
+                    color = _ORANGE
             for index, line in enumerate(sprite):
                 rows[index] += _paint(line, color, colored)
         map_lines.extend(rows)

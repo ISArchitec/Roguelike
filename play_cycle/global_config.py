@@ -42,6 +42,10 @@ class GlobalConfig:
         """Return the pool of parameters for generated monsters."""
         return self._monster_param_pool
 
+    def get_monster_params_by_strategy(self) -> dict[str, ActorParams] | None:
+        """Return the parameters for each monster strategy."""
+        return self._monster_params_by_strategy
+
     def get_boss_param_pool(self) -> list[ActorParams]:
         """Return the pool of parameters for generated bosses."""
         return self._boss_param_pool
@@ -158,9 +162,21 @@ class GlobalConfig:
             self._read_int(height, "map height", 1),
         )
         self._initial_hero_params = self._read_params(data["initial_hero_params"])
-        self._monster_param_pool = [
-            self._read_params(params) for params in data["monster_param_pool"]
-        ]
+        strategy_params_config = data.get("monster_params_by_strategy")
+        monster_params_config = (
+            data.get("monster_param_pool", [])
+            if strategy_params_config is not None
+            else data["monster_param_pool"]
+        )
+        self._monster_param_pool = [self._read_params(params) for params in monster_params_config]
+        if strategy_params_config is None:
+            self._monster_params_by_strategy = None
+        else:
+            self._monster_params_by_strategy = {
+                name: self._read_params(params) for name, params in strategy_params_config.items()
+            }
+            if not self._monster_param_pool:
+                self._monster_param_pool = list(self._monster_params_by_strategy.values())
         self._boss_param_pool = [self._read_params(params) for params in data["boss_param_pool"]]
         self._monster_exp_by_strategy = {
             k: self._read_int(v, f"monster exp for strategy {k}", 0)

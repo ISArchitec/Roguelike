@@ -33,6 +33,8 @@ class StrategyType(StrEnum):
     """Supported enemy strategies in a save."""
 
     SIMPLE = "simple"
+    PASSIVE = "passive"
+    COWARDLY = "cowardly"
 
 
 class LevelGeneratorType(StrEnum):
@@ -208,6 +210,7 @@ class GeneratorData:
     corner_size_range: RangeData | None = None
     enemies_range: RangeData | None = None
     attacks_pool: list[AttackData] | None = None
+    params_by_strategy: dict[str, ParamsData | int] | None = None
 
 
 @dataclass
@@ -474,6 +477,7 @@ class SaveDataCodec:
             "attacks_pool",
             "level_in_section",
             "boss",
+            "params_by_strategy",
         }
         SaveDataCodec._fields(data, common, frozenset(optional))
         kind = LevelGeneratorType(SaveDataCodec._string(data["type"]))
@@ -483,13 +487,24 @@ class SaveDataCodec:
                 required |= {"boss", "level_in_section"}
         else:
             required = common | {"hallway_width", "attacks_pool"}
-        SaveDataCodec._fields(data, required)
+        SaveDataCodec._fields(data, required, frozenset({"params_by_strategy"}))
+        mapping = data.get("params_by_strategy")
+        if mapping is not None and not isinstance(mapping, dict):
+            raise ValueError("Invalid strategy parameter mapping")
         result = GeneratorData(
             type=kind,
             width=SaveDataCodec._integer(data["width"]),
             height=SaveDataCodec._integer(data["height"]),
             params_pool=SaveDataCodec._list(data["params_pool"], SaveDataCodec._params),
             strategies_pool=SaveDataCodec._list(data["strategies_pool"], SaveDataCodec._strategy),
+            params_by_strategy={
+                SaveDataCodec._string(k): (
+                    SaveDataCodec._params(v) if isinstance(v, dict) else SaveDataCodec._integer(v)
+                )
+                for k, v in mapping.items()
+            }
+            if mapping is not None
+            else None,
             hallway_width=SaveDataCodec._integer(data["hallway_width"])
             if "hallway_width" in data
             else None,

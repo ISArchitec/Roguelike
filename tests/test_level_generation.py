@@ -137,7 +137,10 @@ def test_common_level_generator_builds_map_places_hero_and_spawns_enemies():
         hero.set_position.call_args.args[0].get_x(),
         hero.set_position.call_args.args[0].get_y(),
     ) == (0, 0)
-    assert params_gen.generate_monster_params.call_args_list == [call(4), call(4)]
+    assert params_gen.generate_monster_params.call_args_list == [
+        call(4, strategy.get_name()),
+        call(4, strategy.get_name()),
+    ]
     assert strategy_gen.generate_monster_strategy.call_count == 2
     assert {enemy.get_params() for enemy in enemies} == {params}
     assert {enemy.get_strategy() for enemy in enemies} == {strategy}

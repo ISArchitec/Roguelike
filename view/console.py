@@ -19,6 +19,8 @@ from generation import (
     MonsterStrategyGenerator,
 )
 from hero import Hero, IEvent, OneTimeBonusEvent
+from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
+from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
 from play_cycle import GlobalConfig, IModelSubscriber
 from play_cycle.game import Game
@@ -251,8 +253,13 @@ class Console(IModelSubscriber):
                 (2, 2),
                 (1, 1),
                 (2, 3),
-                MonsterParamsGenerator(config.get_monster_param_pool()),
-                MonsterStrategyGenerator([SimpleMonsterStrategy()], monster_exp),
+                MonsterParamsGenerator(
+                    config.get_monster_param_pool(), config.get_monster_params_by_strategy()
+                ),
+                MonsterStrategyGenerator(
+                    [SimpleMonsterStrategy(), PassiveMonsterStrategy(), CowardlyMonsterStrategy()],
+                    monster_exp,
+                ),
             )
             generator.boss_generator = BossLevelGenerator(
                 width,
