@@ -20,9 +20,10 @@ class BossLevelGenerator {
     + generate_level(section_number: Int, hero: Hero, console: IModelSubscriber): (Map, List<IEnemy>, Bool)
 }
 class MonsterParamsGenerator {
-    + generate_monster_params(section_number: Int): ActorParams
+    + generate_monster_params(section_number: Int, strategy_name: Optional<String>): ActorParams
 }
 class MonsterStrategyGenerator {
+    + strategies_pool: List<IMonsterStrategy>
     - exp_by_strategy: Map<String, Int>
     + generate_monster_strategy(): (IMonsterStrategy, Int)
 }
@@ -80,6 +81,7 @@ interface IMap {
     + interact_direct(position: Position, force: Int)
     + replace_object(old: ICellObject, new: ICellObject): Bool
     + is_valid_position(position: Optional<Position>): Bool
+    + is_free(position: Position): Bool
     + get_hero_position(): Position
     + find_path_to_hero(position: Optional<Position>): List<Direction>
 }
@@ -215,6 +217,7 @@ class Map {
     + interact_direct(position: Position, force: Int)
     + add_object(o: ICellObject): Bool
     + replace_object(old: ICellObject, new: ICellObject): Bool
+    + is_free(position: Position): Bool
     + get_hero(): Hero
     + get_cells(): Tuple<Cell>
     + find_path_to_hero(position: Optional<Position>): List<Direction>
@@ -242,8 +245,9 @@ Cell --> Position
 
 package monsters {
 interface IEnemy
-interface IMonsterStrategy {
+interface "IMonsterStrategy" as MonsterStrategyInterface {
     + action(map: IMap, monster_position: Position, hero_position: Position, special_attack: Optional<IAreaAttack>, speed: Int): List<MonsterAction>
+    + get_name(): String
 }
 class Monster {
     + constructor(params: ActorParams, position: Position, map: IMap, strategy: IMonsterStrategy, exp: Int)
@@ -271,15 +275,19 @@ Monster ..|> IEnemy
 BossMonster ..|> IEnemy
 ConfusingDecorator ..|> IEnemy
 ConfusingDecorator o--> IEnemy : wraps
-Monster --> IMonsterStrategy
-BossMonster --> IMonsterStrategy
+Monster --> MonsterStrategyInterface
+BossMonster --> MonsterStrategyInterface
 BossMonster --> IAreaAttack
 Monster --> IMap
 BossMonster --> IMap
 }
 package monster_strategies {
 class SimpleMonsterStrategy
-SimpleMonsterStrategy ..|> IMonsterStrategy
+class PassiveMonsterStrategy
+class CowardlyMonsterStrategy
+SimpleMonsterStrategy ..|> MonsterStrategyInterface
+PassiveMonsterStrategy ..|> MonsterStrategyInterface
+CowardlyMonsterStrategy ..|> MonsterStrategyInterface
 }
 
 package play_cycle {

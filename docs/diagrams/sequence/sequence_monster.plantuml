@@ -17,8 +17,27 @@ alt Обычный монстр
     Game -> Monster: step()
     Monster -> Map: get_hero_position()
     Monster -> Strategy: action(map, position, hero_position, None, speed)
-    Strategy -> Map: find_path_to_hero(position)
-    Map --> Strategy: направления кратчайшего пути (BFS)
+    alt SimpleMonsterStrategy — агрессивный
+        Strategy -> Map: find_path_to_hero(position)
+        Map --> Strategy: List<Direction>
+    else PassiveMonsterStrategy — пассивный
+        loop Для каждой соседней клетки
+            Strategy -> Map: is_free(position.move(direction))
+            Map --> Strategy: is_free: Bool
+        end
+        Strategy -> Strategy: random.choice([None, *directions])
+    else CowardlyMonsterStrategy — трусливый
+        Strategy -> Strategy: random.random()
+        alt С вероятностью 50% пропустить ход
+            Strategy -> Strategy: return []
+        else Убегать
+            loop До speed перемещений
+                Strategy -> Map: is_free(position.move(direction))
+                Map --> Strategy: is_free: Bool
+                Strategy -> Strategy: выбрать клетку дальше от героя
+            end
+        end
+    end
     Strategy --> Monster: List<MonsterAction>
     loop Для каждого действия
         alt Следующая клетка — позиция героя
@@ -41,7 +60,7 @@ else Контуженый обычный монстр
     loop speed раз
         Confused -> Confused: random.choice(Direction)
         Confused -> Map: move(self, direction)
-        Map --> Confused: moved: Bool (занятая клетка блокирует ход)
+        Map --> Confused: moved: Bool
     end
     Confused -> Confused: remaining_turns -= 1
     opt Осталось 0 ходов

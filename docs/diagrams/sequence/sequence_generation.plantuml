@@ -36,8 +36,11 @@ else Обычный уровень
     Common -> Builder: to_map(console)
     Builder --> Common: map
     loop Для каждого врага
-        Common -> Factories: сгенерировать параметры и стратегию
-        Common -> Common: Monster(params, position, map, strategy)
+        Common -> Factories: generate_monster_strategy()
+        Factories --> Common: (strategy, exp)
+        Common -> Factories: generate_monster_params(section_number, strategy.get_name())
+        Factories --> Common: params: ActorParams
+        Common -> Common: Monster(params, position, map, strategy, exp)
         Common -> Map: add_object(enemy)
     end
     Common -> Common: level_in_section = (level_in_section + 1) % 5
