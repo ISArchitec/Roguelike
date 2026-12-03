@@ -1,5 +1,6 @@
 {
-  "actual_saves": [],
+  "actual_saves": [
+  ],
   "map_size": [
     20,
     12
@@ -10,14 +11,6 @@
     "attack": 5,
     "speed": 1
   },
-  "monster_param_pool": [
-    {
-      "health": 10,
-      "defence": 0,
-      "attack": 3,
-      "speed": 1
-    }
-  ],
   "boss_param_pool": [
     {
       "health": 30,
@@ -27,7 +20,9 @@
     }
   ],
   "monster_exp_by_strategy": {
-    "simple": 10
+    "simple": 10,
+    "passive": 8,
+    "cowardly": 12
   },
   "boss_exp_by_strategy": {
     "simple": 100
@@ -116,5 +111,25 @@
   "level_params": {
     "start_threshold": 100,
     "multiplier": 1.5
+  },
+  "monster_params_by_strategy": {
+    "simple": {
+      "health": 10,
+      "defence": 0,
+      "attack": 3,
+      "speed": 1
+    },
+    "passive": {
+      "health": 14,
+      "defence": 2,
+      "attack": 2,
+      "speed": 1
+    },
+    "cowardly": {
+      "health": 7,
+      "defence": 0,
+      "attack": 2,
+      "speed": 2
+    }
   }
 }
