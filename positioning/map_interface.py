@@ -27,6 +27,11 @@ class IMap(ABC):
         pass
 
     @abstractmethod
+    def is_free(self, position: Position) -> bool:
+        """Return whether the position is accessible and unoccupied."""
+        pass
+
+    @abstractmethod
     def get_hero_position(self) -> Position:
         """Return the current position of the hero."""
         pass

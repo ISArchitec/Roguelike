@@ -96,8 +96,9 @@ class CommonLevelGenerator(ILevelGenerator):
                 x = random.randint(0, self.map_width - 1)
                 y = random.randint(corner_y - hallway_width, corner_y - 1)
             strategy, exp = self.strategy_gen.generate_monster_strategy()
+            params = self.params_gen.generate_monster_params(section_number, strategy.get_name())
             enemy = Monster(
-                self.params_gen.generate_monster_params(section_number),
+                params,
                 Position(x, y),
                 map,
                 strategy,

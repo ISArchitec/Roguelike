@@ -8,6 +8,8 @@ from generation import (
     MonsterParamsGenerator,
     MonsterStrategyGenerator,
 )
+from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
+from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
 from monsters import IMonsterStrategy
 from play_cycle import GlobalConfig
@@ -19,6 +21,12 @@ from serializing.save_data import (
     RangeData,
     StrategyType,
 )
+
+_STRATEGIES = {
+    StrategyType.SIMPLE: SimpleMonsterStrategy,
+    StrategyType.PASSIVE: PassiveMonsterStrategy,
+    StrategyType.COWARDLY: CowardlyMonsterStrategy,
+}
 
 
 class RandomLevelGeneratorLoader:
@@ -43,6 +51,12 @@ class RandomLevelGeneratorLoader:
                 height=generator.map_height,
                 params_pool=params,
                 strategies_pool=strategies,
+                params_by_strategy={
+                    name: ParamsData.from_params(params)
+                    for name, params in generator.params_gen.params_by_strategy.items()
+                }
+                if generator.params_gen.params_by_strategy is not None
+                else None,
                 hallway_width_range=RangeData(*generator.hallway_width_range),
                 corner_size_range=RangeData(*generator.corner_size_range),
                 enemies_range=RangeData(*generator.enemies_range),
@@ -68,7 +82,18 @@ class RandomLevelGeneratorLoader:
         """Recreate a supported generator from its saved configuration."""
         config = GlobalConfig.get_instance()
 
-        params_gen = MonsterParamsGenerator([item.to_params() for item in data.params_pool])
+        params_pool = [item.to_params() for item in data.params_pool]
+        params_by_strategy = None
+        if data.params_by_strategy is not None:
+            params_by_strategy = {}
+            for name, params in data.params_by_strategy.items():
+                if isinstance(params, int):
+                    if not 0 <= params < len(params_pool):
+                        raise ValueError("Invalid monster parameter index")
+                    params_by_strategy[name] = params_pool[params]
+                else:
+                    params_by_strategy[name] = params.to_params()
+        params_gen = MonsterParamsGenerator(params_pool, params_by_strategy)
         monster_exp = config.get_monster_exp_by_strategy()
         boss_exp = config.get_boss_exp_by_strategy()
         strategy_gen = MonsterStrategyGenerator(
@@ -145,12 +170,14 @@ class RandomLevelGeneratorLoader:
 
     @staticmethod
     def _save_strategy(strategy: IMonsterStrategy) -> StrategyType:
-        if type(strategy) is SimpleMonsterStrategy:
-            return StrategyType.SIMPLE
+        for kind, constructor in _STRATEGIES.items():
+            if type(strategy) is constructor:
+                return kind
         raise ValueError(f"Unsupported monster strategy: {type(strategy).__name__}")
 
     @staticmethod
     def _load_strategy(strategy: StrategyType) -> IMonsterStrategy:
-        if strategy is StrategyType.SIMPLE:
-            return SimpleMonsterStrategy()
-        raise ValueError(f"Unsupported monster strategy: {strategy!r}")
+        try:
+            return _STRATEGIES[strategy]()
+        except KeyError as error:
+            raise ValueError(f"Unsupported monster strategy: {strategy!r}") from error

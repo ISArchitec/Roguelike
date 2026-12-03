@@ -4,12 +4,12 @@ from typing import cast
 from bonuses import Certificate, IDCard
 from game import IActor
 from hero import Hero, IEvent
-from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
 from monsters import BossMonster, Monster
 from monsters.confusing_decorator import ConfusingDecorator
 from monsters.enemy_interface import IEnemy
 from positioning import IMap
 from serializing.cell_object_loader import ICellObjectLoader
+from serializing.generator_loader import RandomLevelGeneratorLoader
 from serializing.one_time_bonus_loader import OneTimeBonusLoader
 from serializing.position_loader import PositionLoader
 from serializing.save_data import (
@@ -18,7 +18,6 @@ from serializing.save_data import (
     AttackData,
     InventoryData,
     ParamsData,
-    StrategyType,
 )
 
 
@@ -48,8 +47,7 @@ class IActorLoader:
                 level_threshold=actor.get_level_threshold(),
                 multiplier=actor.get_multiplier(),
             )
-        if type(actor.get_strategy()) is not SimpleMonsterStrategy:
-            raise ValueError(f"Unsupported monster strategy: {type(actor.get_strategy()).__name__}")
+        strategy_type = RandomLevelGeneratorLoader._save_strategy(actor.get_strategy())
         wrapped = confusion_turns is not None
         if isinstance(actor, BossMonster):
             return ActorData(
@@ -58,7 +56,7 @@ class IActorLoader:
                 position,
                 wrapped,
                 actor.get_exp(),
-                strategy=StrategyType.SIMPLE,
+                strategy=strategy_type,
                 attack=AttackData.from_attack(actor.get_attack()),
             )
         return ActorData(
@@ -67,7 +65,7 @@ class IActorLoader:
             position,
             wrapped,
             actor.get_exp(),
-            strategy=StrategyType.SIMPLE,
+            strategy=strategy_type,
             confusion_turns=confusion_turns,
         )
 
@@ -99,7 +97,7 @@ class IActorLoader:
             ):
                 raise ValueError("Invalid hero data")
             return IActorLoader._load_hero(data, params, position, event_queue)
-        if data.inventory is not None or data.strategy is not StrategyType.SIMPLE:
+        if data.inventory is not None or data.strategy is None:
             raise ValueError("Invalid monster data")
         if data.confusion_turns is not None and (not data.wrapped or data.confusion_turns <= 0):
             raise ValueError("Invalid confusion turns")
@@ -107,7 +105,7 @@ class IActorLoader:
             raise ValueError("Boss cannot be confused")
         if game_map is None:
             raise ValueError("A map is required to restore an enemy")
-        strategy = SimpleMonsterStrategy()
+        strategy = RandomLevelGeneratorLoader._load_strategy(data.strategy)
         if data.type is ActorType.MONSTER and data.attack is None:
             return IActorLoader._wrap(
                 Monster(params, position, game_map, strategy, exp),

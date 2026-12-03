@@ -125,6 +125,11 @@ class Map(IMap):
             and 0 <= position.get_y() < self._height
         )
 
+    def is_free(self, position: Position) -> bool:
+        """Return whether a position can be occupied."""
+        cell = self._get_cell(position)
+        return cell is not None and not cell.is_wall() and cell.empty()
+
     def get_hero(self) -> Hero:
         """Return the hero on this map."""
         return self._hero
