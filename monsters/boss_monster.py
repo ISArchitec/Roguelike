@@ -1,3 +1,4 @@
+from copy import deepcopy
 from typing import cast
 
 from game import ActorParams, IAreaAttack
@@ -22,6 +23,17 @@ class BossMonster(IEnemy):
         self._strategy = strategy
         self._attack = attack
         self._exp = exp
+
+    def clone(self) -> IEnemy:
+        """Copy the boss's state while keeping its current map."""
+        return BossMonster(
+            deepcopy(self._params),
+            deepcopy(self._position),
+            self._map,
+            deepcopy(self._strategy),
+            deepcopy(self._attack),
+            self._exp,
+        )
 
     def get_position(self):
         """Return the boss's current position."""

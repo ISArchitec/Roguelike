@@ -1,3 +1,4 @@
+from copy import deepcopy
 from random import randint
 from typing import cast
 
@@ -22,6 +23,16 @@ class Monster(IEnemy):
         self._map = map
         self._strategy = strategy
         self._exp = exp
+
+    def clone(self) -> IEnemy:
+        """Copy the monster's state while keeping its current map."""
+        return Monster(
+            deepcopy(self._params),
+            deepcopy(self._position),
+            self._map,
+            deepcopy(self._strategy),
+            self._exp,
+        )
 
     def get_position(self):
         """Return the monster's current position."""
