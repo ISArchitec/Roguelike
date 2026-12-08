@@ -297,6 +297,42 @@ def test_copy_does_not_act_in_creation_turn(game_after_copy):
     clone.step.assert_not_called()
 
 
+def test_copy_acts_on_next_turn(dependencies, build_game):
+    dependencies.hero.get_position.return_value = Position(2, 0)
+    dependencies.enemy.get_position.return_value = Position(0, 0)
+    dependencies.enemy.set_position.side_effect = lambda position: setattr(
+        dependencies.enemy.get_position, "return_value", position
+    )
+    clone = MagicMock(spec=IEnemy)
+    clone.get_position.return_value = Position(0, 0)
+    clone.is_inactive.return_value = False
+    dependencies.enemy.clone.return_value = clone
+    game_map = Map.create_from(
+        3,
+        1,
+        [
+            Cell.create_from(Position(0, 0), dependencies.enemy, False),
+            Cell.create_new(Position(1, 0)),
+            Cell.create_from(Position(2, 0), dependencies.hero, False),
+        ],
+        dependencies.hero,
+        dependencies.console,
+    )
+    game = build_game(map=game_map, thing_got=0)
+    dependencies.enemy.step.side_effect = lambda: game_map.move_with_copy(
+        dependencies.enemy, Direction.RIGHT
+    )
+    dependencies.hero.step.side_effect = (
+        lambda: game.stop() if dependencies.hero.step.call_count == 3 else None
+    )
+    clone.step.side_effect = game.stop
+
+    game.run_game()
+
+    clone.step.assert_called_once_with()
+    assert game.get_ticks() == 2
+
+
 def test_replacement_of_copy_updates_actor_index(game_after_copy):
     game, game_map, clone, _ = game_after_copy
     replacement = MagicMock(spec=IEnemy)

@@ -569,6 +569,20 @@ def test_copying_move_leaves_clone_behind_and_moves_original():
     )
 
 
+def test_copying_move_preserves_clone_source_position():
+    game_map, cells = make_copying_map()
+    monster = Monster(
+        ActorParams(10, 0, 1, 1), Position(0, 0), game_map, SimpleMonsterStrategy(), 10
+    )
+    game_map.add_object(monster)
+
+    game_map.move_with_copy(monster, Direction.RIGHT)
+
+    clone = cells[0].get_object()
+    assert isinstance(clone, Monster)
+    assert (clone.get_position(), monster.get_position()) == (Position(0, 0), Position(1, 0))
+
+
 @pytest.mark.parametrize("enemy_type", [Monster, BossMonster])
 def test_enemy_step_executes_copying_movement(enemy_type):
     game_map, cells = make_copying_map()

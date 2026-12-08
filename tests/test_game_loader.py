@@ -146,27 +146,32 @@ def test_save_file_restores_level_progress_and_boss_generator(game, tmp_path):
     assert loaded.generate_level(1, hero, MagicMock(spec=IModelSubscriber))[2]
 
 
-def test_copying_actor_restores_probability(game):
+@pytest.mark.parametrize("probability", [0, 0.6])
+def test_copying_actor_restores_probability(game, probability):
     enemy = Monster(
         ActorParams(10, 0, 3, 1),
         Position(1, 0),
         game.get_map(),
-        CopyingMonsterStrategy(0.6),
+        CopyingMonsterStrategy(probability),
         10,
     )
     restored = IActorLoader.load_from(IActorLoader.save_to(enemy), Queue(), game.get_map())
     assert isinstance(restored, Monster)
     strategy = restored.get_strategy()
-    assert isinstance(strategy, CopyingMonsterStrategy) and strategy.get_probability() == 0.6
+    assert (
+        isinstance(strategy, CopyingMonsterStrategy)
+        and strategy.get_probability() == probability
+    )
 
 
-def test_copying_probability_survives_game_file_round_trip(game, tmp_path):
+@pytest.mark.parametrize("probability", [0, 0.6])
+def test_copying_probability_survives_game_file_round_trip(game, tmp_path, probability):
     original = next(actor for actor in game.get_actors() if isinstance(actor, Monster))
     copying = Monster(
         original.get_params(),
         original.get_position(),
         game.get_map(),
-        CopyingMonsterStrategy(0.6),
+        CopyingMonsterStrategy(probability),
         original.get_exp(),
     )
     assert game.get_map().replace_object(original, copying)
@@ -179,8 +184,10 @@ def test_copying_probability_survives_game_file_round_trip(game, tmp_path):
 
     restored_enemy = next(actor for actor in restored.get_actors() if isinstance(actor, Monster))
     strategy = restored_enemy.get_strategy()
-    assert isinstance(strategy, CopyingMonsterStrategy) and strategy.get_probability() == 0.6
-
+    assert (
+        isinstance(strategy, CopyingMonsterStrategy)
+        and strategy.get_probability() == probability
+    )
 
 def test_copying_actor_without_probability_is_rejected(game):
     enemy = Monster(
