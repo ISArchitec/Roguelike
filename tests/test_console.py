@@ -164,9 +164,7 @@ def test_loading_without_saved_games_reports_empty_list(tmp_path):
         ("object_view", None, "'NoneType' object has no attribute 'items'"),
     ],
 )
-def test_invalid_config_shape_is_reported_in_menu(
-    configured_game, tmp_path, field, value, message
-):
+def test_invalid_config_shape_is_reported_in_menu(configured_game, tmp_path, field, value, message):
     data = json.loads(configured_game.read_text(encoding="utf-8"))
     data[field] = value
     configured_game.write_text(json.dumps(data), encoding="utf-8")
@@ -175,7 +173,7 @@ def test_invalid_config_shape_is_reported_in_menu(
         GlobalConfig, "get_instance", side_effect=lambda: GlobalConfig(configured_game)
     ):
         Console(StringIO("1\n0\n"), output, tmp_path / "saves").run()
-    assert f"Не удалось начать игру: {message}" in output.getvalue()
+    assert f"Не удалось начать игру: {message}" in output.getvalue()  # noqa: RUF001
 
 
 def test_new_game_uses_configured_copying_probability(configured_game, tmp_path):
@@ -190,9 +188,12 @@ def test_new_game_uses_configured_copying_probability(configured_game, tmp_path)
         Console(StringIO("1\nq\n0\n"), StringIO(), tmp_path / "saves").run()
     save = next((tmp_path / "saves").glob("*.json"))
     generator = json.loads(save.read_text(encoding="utf-8"))["snapshot"]["generator"]
-    assert dict(
-        zip(generator["strategies_pool"], generator["copying_probabilities"], strict=True)
-    )["copying"] == 0.6
+    assert (
+        dict(zip(generator["strategies_pool"], generator["copying_probabilities"], strict=True))[
+            "copying"
+        ]
+        == 0.6
+    )
 
 
 @pytest.mark.parametrize("error", [TypeError("bad type"), AttributeError("bad shape")])
@@ -203,7 +204,7 @@ def test_invalid_save_shape_is_reported_in_menu(tmp_path, error):
     output = StringIO()
     with patch.object(GameLoader, "load_from_file", side_effect=error):
         Console(StringIO("2\n1\n0\n"), output, saves_dir).run()
-    assert f"Не удалось загрузить сохранение: {error}" in output.getvalue()
+    assert f"Не удалось загрузить сохранение: {error}" in output.getvalue()  # noqa: RUF001
 
 
 def test_inventory_shows_how_to_use_items(configured_game, tmp_path):

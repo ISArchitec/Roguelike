@@ -51,9 +51,7 @@ class IActorLoader:
         strategy = actor.get_strategy()
         strategy_type = RandomLevelGeneratorLoader._save_strategy(strategy)
         copying_probability = (
-            strategy.get_probability()
-            if isinstance(strategy, CopyingMonsterStrategy)
-            else None
+            strategy.get_probability() if isinstance(strategy, CopyingMonsterStrategy) else None
         )
         wrapped = confusion_turns is not None
         if isinstance(actor, BossMonster):

@@ -181,9 +181,7 @@ def test_copying_strategy_rejects_invalid_probability(probability):
     "probability,random_value,expected",
     [(0, 0, False), (1, 0.999, True), (0.4, 0.39, True), (0.4, 0.4, False)],
 )
-def test_copying_strategy_marks_each_movement_with_probability(
-    probability, random_value, expected
-):
+def test_copying_strategy_marks_each_movement_with_probability(probability, random_value, expected):
     game_map = MagicMock(spec=IMap)
     game_map.find_path_to_hero.return_value = [Direction.RIGHT]
     with patch(
@@ -211,9 +209,7 @@ def test_copying_strategy_follows_simple_path():
 def test_copying_strategy_draws_independently_for_each_movement():
     game_map = MagicMock(spec=IMap)
     game_map.find_path_to_hero.return_value = [Direction.RIGHT, Direction.UP]
-    with patch(
-        "monster_strategies.copying_monster_strategy.random.random", side_effect=[0.2, 0.8]
-    ):
+    with patch("monster_strategies.copying_monster_strategy.random.random", side_effect=[0.2, 0.8]):
         actions = CopyingMonsterStrategy(0.5).action(
             game_map, Position(0, 0), Position(1, 1), None, 2
         )

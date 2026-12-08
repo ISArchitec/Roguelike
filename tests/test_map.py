@@ -544,8 +544,8 @@ def test_hero_try_move_returns_interaction_result(succeeded):
     game_map.interact.assert_called_once_with(hero, Direction.RIGHT, 5)
 
 
-def make_copying_map(hero_x=2, walls=()):
-    hero = MagicMock(spec=Hero)
+def make_copying_map(hero_x=2, walls=(), hero=None):
+    hero = MagicMock(spec=Hero) if hero is None else hero
     hero.get_position.return_value = Position(hero_x, 0)
     cells = [
         Cell.create_from(Position(x, 0), hero if x == hero_x else None, x in walls)
@@ -588,12 +588,12 @@ def test_enemy_step_executes_copying_movement(enemy_type):
     game_map, cells = make_copying_map()
     strategy = MagicMock(spec=IMonsterStrategy)
     strategy.action.return_value = [MonsterAction(Direction.RIGHT, copying=True)]
-    args = [ActorParams(10, 0, 1, 1), Position(0, 0), game_map, strategy]
-    enemy = (
-        BossMonster(*args, MagicMock(spec=IAreaAttack), 10)
-        if enemy_type is BossMonster
-        else Monster(*args, 10)
-    )
+    params = ActorParams(10, 0, 1, 1)
+    position = Position(0, 0)
+    if enemy_type is BossMonster:
+        enemy = BossMonster(params, position, game_map, strategy, MagicMock(spec=IAreaAttack), 10)
+    else:
+        enemy = Monster(params, position, game_map, strategy, 10)
     game_map.add_object(enemy)
 
     enemy.step()
@@ -604,19 +604,19 @@ def test_enemy_step_executes_copying_movement(enemy_type):
 
 @pytest.mark.parametrize("enemy_type", [Monster, BossMonster])
 def test_enemy_step_attacks_hero_without_copying(enemy_type):
-    game_map, cells = make_copying_map(hero_x=1)
-    hero = game_map.get_hero()
+    hero = MagicMock(spec=Hero)
+    game_map, cells = make_copying_map(hero_x=1, hero=hero)
     hero.is_inactive.return_value = False
     hero.interact.return_value = hero
     game_map.set_on_terminate_object(MagicMock())
     strategy = MagicMock(spec=IMonsterStrategy)
     strategy.action.return_value = [MonsterAction(Direction.RIGHT, copying=True)]
-    args = [ActorParams(10, 0, 3, 1), Position(0, 0), game_map, strategy]
-    enemy = (
-        BossMonster(*args, MagicMock(spec=IAreaAttack), 10)
-        if enemy_type is BossMonster
-        else Monster(*args, 10)
-    )
+    params = ActorParams(10, 0, 3, 1)
+    position = Position(0, 0)
+    if enemy_type is BossMonster:
+        enemy = BossMonster(params, position, game_map, strategy, MagicMock(spec=IAreaAttack), 10)
+    else:
+        enemy = Monster(params, position, game_map, strategy, 10)
     game_map.add_object(enemy)
 
     enemy.step()

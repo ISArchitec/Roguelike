@@ -287,7 +287,7 @@ def game_after_copy(dependencies, build_game):
 
 
 def test_copy_registers_new_enemy(game_after_copy):
-    game, game_map, clone, _ = game_after_copy
+    game, _, clone, _ = game_after_copy
     assert game.get_actors()[-1] is clone
     assert game.get_enemy_count() == 2
 
@@ -322,8 +322,8 @@ def test_copy_acts_on_next_turn(dependencies, build_game):
     dependencies.enemy.step.side_effect = lambda: game_map.move_with_copy(
         dependencies.enemy, Direction.RIGHT
     )
-    dependencies.hero.step.side_effect = (
-        lambda: game.stop() if dependencies.hero.step.call_count == 3 else None
+    dependencies.hero.step.side_effect = lambda: (
+        game.stop() if dependencies.hero.step.call_count == 3 else None
     )
     clone.step.side_effect = game.stop
 

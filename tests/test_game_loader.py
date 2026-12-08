@@ -28,7 +28,6 @@ from positioning import Direction, Position
 from serializing import GameLoader
 from serializing.actor_loader import IActorLoader
 from serializing.cell_object_loader import ICellObjectLoader
-from serializing.generator_loader import RandomLevelGeneratorLoader
 from serializing.save_data import SaveDataCodec
 
 
@@ -159,8 +158,7 @@ def test_copying_actor_restores_probability(game, probability):
     assert isinstance(restored, Monster)
     strategy = restored.get_strategy()
     assert (
-        isinstance(strategy, CopyingMonsterStrategy)
-        and strategy.get_probability() == probability
+        isinstance(strategy, CopyingMonsterStrategy) and strategy.get_probability() == probability
     )
 
 
@@ -185,9 +183,9 @@ def test_copying_probability_survives_game_file_round_trip(game, tmp_path, proba
     restored_enemy = next(actor for actor in restored.get_actors() if isinstance(actor, Monster))
     strategy = restored_enemy.get_strategy()
     assert (
-        isinstance(strategy, CopyingMonsterStrategy)
-        and strategy.get_probability() == probability
+        isinstance(strategy, CopyingMonsterStrategy) and strategy.get_probability() == probability
     )
+
 
 def test_copying_actor_without_probability_is_rejected(game):
     enemy = Monster(
@@ -200,6 +198,7 @@ def test_copying_actor_without_probability_is_rejected(game):
     saved = replace(IActorLoader.save_to(enemy), copying_probability=None)
     with pytest.raises(ValueError, match="Missing copying probability"):
         IActorLoader.load_from(saved, Queue(), game.get_map())
+
 
 def test_save_omits_redundant_coordinates_and_inapplicable_fields(game, tmp_path):
     path = tmp_path / "save.json"
