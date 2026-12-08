@@ -9,12 +9,14 @@ from game import ActorParams
 from generation import CommonLevelGenerator, MonsterParamsGenerator, MonsterStrategyGenerator
 from hero import Hero
 from map import MapBuilder
+from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
 from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
 from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
 from monsters import Monster
 from monsters.confusing_decorator import ConfusingDecorator
+from monsters.monster_action import MonsterAction
 from play_cycle import IModelSubscriber
-from positioning import Position
+from positioning import Direction, IMap, Position
 from serializing.actor_loader import IActorLoader
 from serializing.generator_loader import RandomLevelGeneratorLoader
 from serializing.save_data import SaveDataCodec
@@ -167,3 +169,70 @@ def test_coward_can_skip_turn_even_when_escape_is_available():
     with patch("monster_strategies.cowardly_monster_strategy.random.random", return_value=0.49):
         monster.step()
     assert monster.get_position() == Position(1, 1)
+
+
+@pytest.mark.parametrize("probability", [-0.1, 1.1, float("nan")])
+def test_copying_strategy_rejects_invalid_probability(probability):
+    with pytest.raises(ValueError, match="Copying probability"):
+        CopyingMonsterStrategy(probability)
+
+
+@pytest.mark.parametrize(
+    "probability,random_value,expected",
+    [(0, 0, False), (1, 0.999, True), (0.4, 0.39, True), (0.4, 0.4, False)],
+)
+def test_copying_strategy_marks_each_movement_with_probability(
+    probability, random_value, expected
+):
+    game_map = MagicMock(spec=IMap)
+    game_map.find_path_to_hero.return_value = [Direction.RIGHT]
+    with patch(
+        "monster_strategies.copying_monster_strategy.random.random", return_value=random_value
+    ):
+        actions = CopyingMonsterStrategy(probability).action(
+            game_map, Position(0, 0), Position(2, 0), None, 1
+        )
+
+    assert [action.is_copying() for action in actions] == [expected]
+
+
+def test_copying_strategy_follows_simple_path():
+    game_map = MagicMock(spec=IMap)
+    game_map.find_path_to_hero.return_value = [Direction.RIGHT, Direction.UP]
+    with patch("monster_strategies.copying_monster_strategy.random.random", return_value=0.5):
+        actions = CopyingMonsterStrategy(0).action(
+            game_map, Position(0, 0), Position(1, 1), None, 2
+        )
+
+    assert [action.get_direction() for action in actions] == [Direction.RIGHT, Direction.UP]
+    game_map.find_path_to_hero.assert_called_once_with(Position(0, 0))
+
+
+def test_copying_strategy_draws_independently_for_each_movement():
+    game_map = MagicMock(spec=IMap)
+    game_map.find_path_to_hero.return_value = [Direction.RIGHT, Direction.UP]
+    with patch(
+        "monster_strategies.copying_monster_strategy.random.random", side_effect=[0.2, 0.8]
+    ):
+        actions = CopyingMonsterStrategy(0.5).action(
+            game_map, Position(0, 0), Position(1, 1), None, 2
+        )
+
+    assert [action.is_copying() for action in actions] == [True, False]
+
+
+def test_copying_strategy_returns_no_actions_without_a_path():
+    game_map = MagicMock(spec=IMap)
+    game_map.find_path_to_hero.return_value = []
+    with patch("monster_strategies.copying_monster_strategy.random.random") as random_value:
+        actions = CopyingMonsterStrategy(1).action(
+            game_map, Position(0, 0), Position(2, 0), None, 1
+        )
+
+    assert actions == []
+    random_value.assert_not_called()
+
+
+def test_copying_action_requires_a_movement_direction():
+    with pytest.raises(ValueError, match="movement direction"):
+        MonsterAction(None, copying=True)

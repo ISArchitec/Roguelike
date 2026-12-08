@@ -186,7 +186,7 @@ class GlobalConfig:
             k: self._read_int(v, f"monster exp for strategy {k}", 0)
             for k, v in data.get("monster_exp_by_strategy", {}).items()
         }
-        copying_probability = data.get("copying_probability", 0.25)
+        copying_probability = data["copying_probability"]
         if type(copying_probability) not in (int, float) or not 0 <= copying_probability <= 1:
             raise ValueError("Copying probability must be between 0 and 1")
         self._copying_probability = float(copying_probability)

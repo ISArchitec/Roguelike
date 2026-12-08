@@ -14,6 +14,7 @@ DATE = datetime(2026, 1, 2, 12, 30, 45, 123456, tzinfo=UTC)
 def config_data():
     return {
         "map_size": [3, 2],
+        "copying_probability": 0.25,
         "initial_hero_params": dict(PARAMS),
         "monster_param_pool": [dict(PARAMS)],
         "boss_param_pool": [dict(PARAMS)],
@@ -214,6 +215,25 @@ def test_load_actual_saves(config_data, write_config, dates, expected):
 
 def test_load_missing_actual_saves(config_data, write_config):
     assert not GlobalConfig(write_config(config_data)).is_save_actual(DATE)
+
+
+@pytest.mark.parametrize("probability", [0, 0.6, 1])
+def test_load_copying_probability(config_data, write_config, probability):
+    config_data["copying_probability"] = probability
+    assert GlobalConfig(write_config(config_data)).get_copying_probability() == probability
+
+
+def test_missing_copying_probability_is_rejected(config_data, write_config):
+    del config_data["copying_probability"]
+    with pytest.raises(KeyError, match="copying_probability"):
+        GlobalConfig(write_config(config_data))
+
+
+@pytest.mark.parametrize("probability", [-0.01, 1.01, None, True, "0.5", float("nan")])
+def test_invalid_copying_probability_is_rejected(config_data, write_config, probability):
+    config_data["copying_probability"] = probability
+    with pytest.raises(ValueError, match="Copying probability"):
+        GlobalConfig(write_config(config_data))
 
 
 @pytest.fixture
