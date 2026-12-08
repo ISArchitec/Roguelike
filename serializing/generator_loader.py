@@ -8,6 +8,7 @@ from generation import (
     MonsterParamsGenerator,
     MonsterStrategyGenerator,
 )
+from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
 from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
 from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
@@ -26,6 +27,7 @@ _STRATEGIES = {
     StrategyType.SIMPLE: SimpleMonsterStrategy,
     StrategyType.PASSIVE: PassiveMonsterStrategy,
     StrategyType.COWARDLY: CowardlyMonsterStrategy,
+    StrategyType.COPYING: CopyingMonsterStrategy,
 }
 
 
@@ -44,6 +46,11 @@ class RandomLevelGeneratorLoader:
             RandomLevelGeneratorLoader._save_strategy(item)
             for item in generator.strategy_gen.strategies_pool
         ]
+        probabilities = [
+            item.get_probability() if isinstance(item, CopyingMonsterStrategy) else None
+            for item in generator.strategy_gen.strategies_pool
+        ]
+        copying_probabilities = probabilities if any(p is not None for p in probabilities) else None
         if isinstance(generator, CommonLevelGenerator):
             result = GeneratorData(
                 type=LevelGeneratorType.COMMON,
@@ -51,6 +58,7 @@ class RandomLevelGeneratorLoader:
                 height=generator.map_height,
                 params_pool=params,
                 strategies_pool=strategies,
+                copying_probabilities=copying_probabilities,
                 params_by_strategy={
                     name: ParamsData.from_params(params)
                     for name, params in generator.params_gen.params_by_strategy.items()
@@ -71,6 +79,7 @@ class RandomLevelGeneratorLoader:
             height=generator.map_height,
             params_pool=params,
             strategies_pool=strategies,
+            copying_probabilities=copying_probabilities,
             hallway_width=generator.hallway_width,
             attacks_pool=[
                 AttackData.from_attack(item) for item in generator.attack_gen.attack_pool
@@ -96,8 +105,16 @@ class RandomLevelGeneratorLoader:
         params_gen = MonsterParamsGenerator(params_pool, params_by_strategy)
         monster_exp = config.get_monster_exp_by_strategy()
         boss_exp = config.get_boss_exp_by_strategy()
+        probabilities = data.copying_probabilities
+        if probabilities is not None and len(probabilities) != len(data.strategies_pool):
+            raise ValueError("Invalid copying probabilities")
         strategy_gen = MonsterStrategyGenerator(
-            [RandomLevelGeneratorLoader._load_strategy(item) for item in data.strategies_pool],
+            [
+                RandomLevelGeneratorLoader._load_strategy(
+                    item, None if probabilities is None else probabilities[index]
+                )
+                for index, item in enumerate(data.strategies_pool)
+            ],
             monster_exp,
         )
         if data.type is LevelGeneratorType.COMMON:
@@ -176,7 +193,15 @@ class RandomLevelGeneratorLoader:
         raise ValueError(f"Unsupported monster strategy: {type(strategy).__name__}")
 
     @staticmethod
-    def _load_strategy(strategy: StrategyType) -> IMonsterStrategy:
+    def _load_strategy(
+        strategy: StrategyType, copying_probability: float | None = None
+    ) -> IMonsterStrategy:
+        if strategy is StrategyType.COPYING:
+            if copying_probability is None:
+                raise ValueError("Missing copying probability")
+            return CopyingMonsterStrategy(copying_probability)
+        if copying_probability is not None:
+            raise ValueError("Unexpected copying probability")
         try:
             return _STRATEGIES[strategy]()
         except KeyError as error:

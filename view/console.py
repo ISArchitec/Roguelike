@@ -19,6 +19,7 @@ from generation import (
     MonsterStrategyGenerator,
 )
 from hero import Hero, IEvent, OneTimeBonusEvent
+from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
 from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
 from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
@@ -257,7 +258,12 @@ class Console(IModelSubscriber):
                     config.get_monster_param_pool(), config.get_monster_params_by_strategy()
                 ),
                 MonsterStrategyGenerator(
-                    [SimpleMonsterStrategy(), PassiveMonsterStrategy(), CowardlyMonsterStrategy()],
+                    [
+                        SimpleMonsterStrategy(),
+                        PassiveMonsterStrategy(),
+                        CowardlyMonsterStrategy(),
+                        CopyingMonsterStrategy(),
+                    ],
                     monster_exp,
                 ),
             )
