@@ -21,7 +21,7 @@ GameLoader -> Codec: file_from_dict(json.load(file))
 Codec --> GameLoader: SaveFileData(snapshot, checksum)
 GameLoader -> GameLoader: проверить checksum, version и счётчики
 GameLoader -> GeneratorLoader: load_from(generator_data)
-GeneratorLoader --> GameLoader: generator
+GeneratorLoader --> GameLoader: generator со стратегиями и p копирования
 GameLoader -> ActorLoader: load_from(actors[0], event_queue)
 ActorLoader --> GameLoader: hero с восстановленным инвентарём
 GameLoader -> MapLoader: load_from(map_data, hero, console)
@@ -31,7 +31,7 @@ GameLoader -> Hero: set_map(map)
 loop Остальные участники
     GameLoader -> ActorLoader: load_from(actor_data, event_queue, map)
     note right of ActorLoader: wrapped=true создаёт ConfusingDecorator с сохранённым confusion_turns (при его отсутствии — 3).
-    ActorLoader --> GameLoader: enemy
+    ActorLoader --> GameLoader: enemy со стратегией (p при копировании)
 end
 GameLoader -> MapLoader: place_actors(map_data, map, actors)
 MapLoader -> Map: add_object(actor) по actor_index
@@ -40,6 +40,7 @@ Game -> Config: is_save_actual(save_date)
 Config --> Game: True / иначе ValueError
 Game -> Map: set_on_terminate_object(callback)
 Game -> Map: set_on_replace_object(callback)
+Game -> Map: set_on_copy_object(callback)
 Game -> Hero: get_id_cards()
 Game -> Game: привязать tick_getter удостоверений к get_ticks()
 GameLoader -> GameLoader: восстановить callbacks подбора наград на карте\nи tick_getter лежащих удостоверений

@@ -12,7 +12,7 @@ class CopyingMonsterStrategy(IMonsterStrategy):
         """Create a simple strategy with copying probability p per movement."""
         if not 0 <= p <= 1:
             raise ValueError("Copying probability must be between 0 and 1")
-        self._p = p
+        self._p = float(p)
         self._simple_strategy = SimpleMonsterStrategy()
 
     def action(
