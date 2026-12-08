@@ -25,4 +25,5 @@ class PassiveMonsterStrategy(IMonsterStrategy):
         return [] if direction is None else [MonsterAction(direction)]
 
     def get_name(self) -> str:
+        """Return the name used to select this strategy's monster parameters."""
         return "passive"

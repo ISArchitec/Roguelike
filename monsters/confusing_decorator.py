@@ -1,4 +1,5 @@
 import random
+from copy import copy
 
 from game import ActorParams
 from monsters.enemy_interface import IEnemy
@@ -12,6 +13,12 @@ class ConfusingDecorator(IEnemy):
             raise ValueError("Remaining confusion turns must be positive")
         self._enemy = enemy
         self._remain_confusing = remaining_turns
+
+    def clone(self) -> IEnemy:
+        """Copy the wrapped enemy and its remaining confusion turns."""
+        clone = copy(self)
+        clone._enemy = self._enemy.clone()
+        return clone
 
     def unwrap(self) -> IEnemy:
         """Return the monster temporarily wrapped by confusion."""

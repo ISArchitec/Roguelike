@@ -58,6 +58,7 @@ class ActorParams {
 
 package positioning {
 interface ICellObject {
+    + clone(): Optional<ICellObject>
     + get_position(): Optional<Position>
     + set_position(position: Position)
     + interact(force: Int)
@@ -77,6 +78,7 @@ enum Direction {
 }
 interface IMap {
     + move(o: ICellObject, direction: Direction): Bool
+    + move_with_copy(o: ICellObject, direction: Direction): Bool
     + interact(o: ICellObject, direction: Direction, force: Int): Bool
     + interact_direct(position: Position, force: Int)
     + replace_object(old: ICellObject, new: ICellObject): Bool
@@ -208,11 +210,14 @@ class Map {
     - cells: List<Cell>
     - on_terminate_object: Optional<Callable>
     - on_replace_object: Optional<Callable>
+    - on_copy_object: Optional<Callable>
     {static} + create_from(width: Int, height: Int, cells: List<Cell>, hero: Hero, console: IModelSubscriber): Map
     + set_on_terminate_object(callback: Callable)
     + set_on_replace_object(callback: Callable)
+    + set_on_copy_object(callback: Callable)
     + draw()
     + move(o: ICellObject, direction: Direction): Bool
+    + move_with_copy(o: ICellObject, direction: Direction): Bool
     + interact(o: ICellObject, direction: Direction, force: Int): Bool
     + interact_direct(position: Position, force: Int)
     + add_object(o: ICellObject): Bool
@@ -244,10 +249,17 @@ Cell --> Position
 }
 
 package monsters {
-interface IEnemy
+interface IEnemy {
+    + clone(): IEnemy
+}
 interface "IMonsterStrategy" as MonsterStrategyInterface {
     + action(map: IMap, monster_position: Position, hero_position: Position, special_attack: Optional<IAreaAttack>, speed: Int): List<MonsterAction>
     + get_name(): String
+}
+class MonsterAction {
+    - copying: Bool
+    + constructor(direction: Optional<Direction>, copying: Bool = false)
+    + is_copying(): Bool
 }
 class Monster {
     + constructor(params: ActorParams, position: Position, map: IMap, strategy: IMonsterStrategy, exp: Int)
@@ -280,14 +292,22 @@ BossMonster --> MonsterStrategyInterface
 BossMonster --> IAreaAttack
 Monster --> IMap
 BossMonster --> IMap
+MonsterStrategyInterface --> MonsterAction : возвращает действия
 }
 package monster_strategies {
 class SimpleMonsterStrategy
 class PassiveMonsterStrategy
 class CowardlyMonsterStrategy
+class CopyingMonsterStrategy {
+    - p: Float
+    + action(...): List<MonsterAction>
+    + get_probability(): Float
+}
 SimpleMonsterStrategy ..|> MonsterStrategyInterface
 PassiveMonsterStrategy ..|> MonsterStrategyInterface
 CowardlyMonsterStrategy ..|> MonsterStrategyInterface
+CopyingMonsterStrategy ..|> MonsterStrategyInterface
+CopyingMonsterStrategy --> SimpleMonsterStrategy : использует поиск пути
 }
 
 package play_cycle {
@@ -317,6 +337,7 @@ class GlobalConfig {
     + get_initial_thing_count(): Int
     + get_initial_thing_pool_size(): Int
     + get_monster_exp_by_strategy(): Map<String, Int>
+    + get_copying_probability(): Float
     + get_boss_exp_by_strategy(): Map<String, Int>
     + get_level_params(): (Int, Float)
     + register_save(save_date: datetime)
@@ -352,7 +373,8 @@ class Game {
 }
 note right of Game
   Генератор возвращает карту, врагов и конец секции.
-  Game задаёт карте callbacks удаления и замены актёров.
+  Game получает от карты события удаления, замены и копирования.
+  Копия врага увеличивает счётчик и ходит со следующего тика.
   После врагов награда размещается на карте.
   Переход / победа — только после её подбора.
   IDCard получает Game.get_ticks как часы.
@@ -375,6 +397,7 @@ class Console {
 }
 Console ..|> IModelSubscriber
 Console --> Game
+Console --> GlobalConfig : получает p для стратегии
 Console --> IEvent : ввод команд
 }
 

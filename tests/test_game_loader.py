@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from queue import Queue
@@ -18,12 +19,14 @@ from generation import (
 )
 from hero import Hero
 from map import Cell, Map
+from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
 from monsters import BossMonster, Monster
 from play_cycle import GlobalConfig, IModelSubscriber
 from play_cycle.game import Game
 from positioning import Direction, Position
 from serializing import GameLoader
+from serializing.actor_loader import IActorLoader
 from serializing.cell_object_loader import ICellObjectLoader
 from serializing.save_data import SaveDataCodec
 
@@ -140,6 +143,61 @@ def test_save_file_restores_level_progress_and_boss_generator(game, tmp_path):
     assert isinstance(loaded.boss_generator, BossLevelGenerator)
     hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue(), 0, 100, 1.5)
     assert loaded.generate_level(1, hero, MagicMock(spec=IModelSubscriber))[2]
+
+
+@pytest.mark.parametrize("probability", [0, 0.6])
+def test_copying_actor_restores_probability(game, probability):
+    enemy = Monster(
+        ActorParams(10, 0, 3, 1),
+        Position(1, 0),
+        game.get_map(),
+        CopyingMonsterStrategy(probability),
+        10,
+    )
+    restored = IActorLoader.load_from(IActorLoader.save_to(enemy), Queue(), game.get_map())
+    assert isinstance(restored, Monster)
+    strategy = restored.get_strategy()
+    assert (
+        isinstance(strategy, CopyingMonsterStrategy) and strategy.get_probability() == probability
+    )
+
+
+@pytest.mark.parametrize("probability", [0, 0.6])
+def test_copying_probability_survives_game_file_round_trip(game, tmp_path, probability):
+    original = next(actor for actor in game.get_actors() if isinstance(actor, Monster))
+    copying = Monster(
+        original.get_params(),
+        original.get_position(),
+        game.get_map(),
+        CopyingMonsterStrategy(probability),
+        original.get_exp(),
+    )
+    assert game.get_map().replace_object(original, copying)
+    path = tmp_path / "save.json"
+    GameLoader.save_to_file(game, path)
+    config = MagicMock(spec=GlobalConfig)
+    config.is_save_actual.return_value = True
+    with patch("play_cycle.game.GlobalConfig.get_instance", return_value=config):
+        restored = GameLoader.load_from_file(path, Queue(), MagicMock(spec=IModelSubscriber))
+
+    restored_enemy = next(actor for actor in restored.get_actors() if isinstance(actor, Monster))
+    strategy = restored_enemy.get_strategy()
+    assert (
+        isinstance(strategy, CopyingMonsterStrategy) and strategy.get_probability() == probability
+    )
+
+
+def test_copying_actor_without_probability_is_rejected(game):
+    enemy = Monster(
+        ActorParams(10, 0, 3, 1),
+        Position(1, 0),
+        game.get_map(),
+        CopyingMonsterStrategy(0.6),
+        10,
+    )
+    saved = replace(IActorLoader.save_to(enemy), copying_probability=None)
+    with pytest.raises(ValueError, match="Missing copying probability"):
+        IActorLoader.load_from(saved, Queue(), game.get_map())
 
 
 def test_save_omits_redundant_coordinates_and_inapplicable_fields(game, tmp_path):

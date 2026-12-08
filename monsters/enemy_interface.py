@@ -8,6 +8,11 @@ from positioning.map_interface import IMap
 
 class IEnemy(IActor, ICellObject):
     @abstractmethod
+    def clone(self) -> "IEnemy":
+        """Return an independent copy of this enemy on the same map."""
+        pass
+
+    @abstractmethod
     def get_strategy(self) -> IMonsterStrategy:
         """Return the enemy's action selection strategy."""
         pass

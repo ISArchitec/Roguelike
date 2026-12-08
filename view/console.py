@@ -19,6 +19,7 @@ from generation import (
     MonsterStrategyGenerator,
 )
 from hero import Hero, IEvent, OneTimeBonusEvent
+from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
 from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
 from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
@@ -257,7 +258,12 @@ class Console(IModelSubscriber):
                     config.get_monster_param_pool(), config.get_monster_params_by_strategy()
                 ),
                 MonsterStrategyGenerator(
-                    [SimpleMonsterStrategy(), PassiveMonsterStrategy(), CowardlyMonsterStrategy()],
+                    [
+                        SimpleMonsterStrategy(),
+                        PassiveMonsterStrategy(),
+                        CowardlyMonsterStrategy(),
+                        CopyingMonsterStrategy(config.get_copying_probability()),
+                    ],
                     monster_exp,
                 ),
             )
@@ -275,7 +281,7 @@ class Console(IModelSubscriber):
                 ),
             )
             self._game = Game.create_new(generator, self._events, self)
-        except (OSError, ValueError, KeyError) as error:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             self._write(f"Не удалось начать игру: {error}")
             return
         self._save_path = None
@@ -302,7 +308,7 @@ class Console(IModelSubscriber):
             return
         try:
             self._game = GameLoader.load_from_file(saves[index], self._events, self)
-        except (OSError, ValueError, KeyError, UnicodeError) as error:
+        except (OSError, ValueError, KeyError, UnicodeError, TypeError, AttributeError) as error:
             self._write(f"Не удалось загрузить сохранение: {error}")
             return
         self._save_path = saves[index]

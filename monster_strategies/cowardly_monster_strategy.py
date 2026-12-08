@@ -43,4 +43,5 @@ class CowardlyMonsterStrategy(IMonsterStrategy):
         return actions
 
     def get_name(self) -> str:
+        """Return the name used to select this strategy's monster parameters."""
         return "cowardly"

@@ -24,6 +24,7 @@ alt Новая игра
     Game -> Hero: set_map(map)
     Game -> Map: set_on_terminate_object(callback)
     Game -> Map: set_on_replace_object(callback)
+    Game -> Map: set_on_copy_object(callback)
     Game -> Config: register_save(save_date)
 else Загрузка
     ref over Console: Загрузка игры
@@ -48,6 +49,7 @@ loop Пока игра не остановлена
             Game -> Hero: reset_id_card(); set_map(new_map)
             Game -> Map: set_on_terminate_object(callback)
             Game -> Map: set_on_replace_object(callback)
+            Game -> Map: set_on_copy_object(callback)
             Game -> Game: заменить участников и actor_indices, enemy_count; thing_got = 1
         end
     else Врагов нет и награда ещё не размещена
@@ -80,6 +82,11 @@ loop Пока игра не остановлена
     end
     loop Для каждого живого врага
         Game -> Enemy: step()
+        opt Враг скопировал себя при движении
+            Enemy -> Map: move_with_copy(enemy, direction)
+            Map -> Game: уведомить о новой копии
+            note right of Game: Копия входит в actors и enemy_count, но ходит со следующего тика.
+        end
     end
     Game -> Game: ticks += 1
     Game -> Map: draw()

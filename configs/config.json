@@ -22,8 +22,10 @@
   "monster_exp_by_strategy": {
     "simple": 10,
     "passive": 8,
-    "cowardly": 12
+    "cowardly": 12,
+    "copying": 10
   },
+  "copying_probability": 0.25,
   "boss_exp_by_strategy": {
     "simple": 100
   },
@@ -130,6 +132,12 @@
       "defence": 0,
       "attack": 2,
       "speed": 2
+    },
+    "copying": {
+      "health": 10,
+      "defence": 0,
+      "attack": 3,
+      "speed": 1
     }
   }
 }
