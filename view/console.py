@@ -262,7 +262,7 @@ class Console(IModelSubscriber):
                         SimpleMonsterStrategy(),
                         PassiveMonsterStrategy(),
                         CowardlyMonsterStrategy(),
-                        CopyingMonsterStrategy(),
+                        CopyingMonsterStrategy(config.get_copying_probability()),
                     ],
                     monster_exp,
                 ),
@@ -281,7 +281,7 @@ class Console(IModelSubscriber):
                 ),
             )
             self._game = Game.create_new(generator, self._events, self)
-        except (OSError, ValueError, KeyError) as error:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             self._write(f"Не удалось начать игру: {error}")
             return
         self._save_path = None
@@ -308,7 +308,7 @@ class Console(IModelSubscriber):
             return
         try:
             self._game = GameLoader.load_from_file(saves[index], self._events, self)
-        except (OSError, ValueError, KeyError, UnicodeError) as error:
+        except (OSError, ValueError, KeyError, UnicodeError, TypeError, AttributeError) as error:
             self._write(f"Не удалось загрузить сохранение: {error}")
             return
         self._save_path = saves[index]

@@ -25,6 +25,7 @@
     "cowardly": 12,
     "copying": 10
   },
+  "copying_probability": 0.25,
   "boss_exp_by_strategy": {
     "simple": 100
   },

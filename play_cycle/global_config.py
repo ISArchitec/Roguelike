@@ -54,6 +54,10 @@ class GlobalConfig:
         """Return the experience values for monsters by strategy name."""
         return self._monster_exp_by_strategy
 
+    def get_copying_probability(self) -> float:
+        """Return the chance that a copying monster duplicates on a movement."""
+        return self._copying_probability
+
     def get_boss_exp_by_strategy(self) -> dict[str, int]:
         """Return the experience values for bosses by strategy name."""
         return self._boss_exp_by_strategy
@@ -182,6 +186,10 @@ class GlobalConfig:
             k: self._read_int(v, f"monster exp for strategy {k}", 0)
             for k, v in data.get("monster_exp_by_strategy", {}).items()
         }
+        copying_probability = data.get("copying_probability", 0.25)
+        if type(copying_probability) not in (int, float) or not 0 <= copying_probability <= 1:
+            raise ValueError("Copying probability must be between 0 and 1")
+        self._copying_probability = float(copying_probability)
         self._boss_exp_by_strategy = {
             k: self._read_int(v, f"boss exp for strategy {k}", 0)
             for k, v in data.get("boss_exp_by_strategy", {}).items()
