@@ -41,49 +41,64 @@ class RandomLevelGeneratorLoader:
             raise ValueError(f"Unsupported level generator: {type(generator).__name__}")
         generator = cast(CommonLevelGenerator | BossLevelGenerator, generator)
 
-        params = [ParamsData.from_params(item) for item in generator.params_gen.params_pool]
+        assert generator.map_width is not None
+        assert generator.map_height is not None
+        params_gen = cast(MonsterParamsGenerator, generator.params_gen)
+        strategy_gen = cast(MonsterStrategyGenerator, generator.strategy_gen)
+        assert params_gen.params_pool is not None
+        assert strategy_gen.strategies_pool is not None
+        map_width = generator.map_width
+        map_height = generator.map_height
+        params = [ParamsData.from_params(item) for item in params_gen.params_pool]
         strategies = [
-            RandomLevelGeneratorLoader._save_strategy(item)
-            for item in generator.strategy_gen.strategies_pool
+            RandomLevelGeneratorLoader._save_strategy(item) for item in strategy_gen.strategies_pool
         ]
         probabilities = [
             item.get_probability() if isinstance(item, CopyingMonsterStrategy) else None
-            for item in generator.strategy_gen.strategies_pool
+            for item in strategy_gen.strategies_pool
         ]
         copying_probabilities = probabilities if any(p is not None for p in probabilities) else None
         if isinstance(generator, CommonLevelGenerator):
+            assert generator.hallway_width_range is not None
+            assert generator.corner_size_range is not None
+            assert generator.enemies_range is not None
+            hallway_width_range = generator.hallway_width_range
+            corner_size_range = generator.corner_size_range
+            enemies_range = generator.enemies_range
             result = GeneratorData(
                 type=LevelGeneratorType.COMMON,
-                width=generator.map_width,
-                height=generator.map_height,
+                width=map_width,
+                height=map_height,
                 params_pool=params,
                 strategies_pool=strategies,
                 copying_probabilities=copying_probabilities,
                 params_by_strategy={
                     name: ParamsData.from_params(params)
-                    for name, params in generator.params_gen.params_by_strategy.items()
+                    for name, params in params_gen.params_by_strategy.items()
                 }
-                if generator.params_gen.params_by_strategy is not None
+                if params_gen.params_by_strategy is not None
                 else None,
-                hallway_width_range=RangeData(*generator.hallway_width_range),
-                corner_size_range=RangeData(*generator.corner_size_range),
-                enemies_range=RangeData(*generator.enemies_range),
+                hallway_width_range=RangeData(*hallway_width_range),
+                corner_size_range=RangeData(*corner_size_range),
+                enemies_range=RangeData(*enemies_range),
             )
             if generator.boss_generator is not None:
                 vars(result)["level_in_section"] = generator.level_in_section
                 vars(result)["boss"] = RandomLevelGeneratorLoader.save_to(generator.boss_generator)
             return result
+        assert generator.hallway_width is not None
+        assert generator.attack_gen is not None
+        hallway_width = generator.hallway_width
+        attack_gen = generator.attack_gen
         return GeneratorData(
             type=LevelGeneratorType.BOSS,
-            width=generator.map_width,
-            height=generator.map_height,
+            width=map_width,
+            height=map_height,
             params_pool=params,
             strategies_pool=strategies,
             copying_probabilities=copying_probabilities,
-            hallway_width=generator.hallway_width,
-            attacks_pool=[
-                AttackData.from_attack(item) for item in generator.attack_gen.attack_pool
-            ],
+            hallway_width=hallway_width,
+            attacks_pool=[AttackData.from_attack(item) for item in attack_gen.attack_pool],
         )
 
     @staticmethod
@@ -102,20 +117,25 @@ class RandomLevelGeneratorLoader:
                     params_by_strategy[name] = params_pool[params]
                 else:
                     params_by_strategy[name] = params.to_params()
-        params_gen = MonsterParamsGenerator(params_pool, params_by_strategy)
+        params_gen = MonsterParamsGenerator().withParamsPool(params_pool)
+        if params_by_strategy is not None:
+            params_gen = params_gen.withParamsByStrategy(params_by_strategy)
         monster_exp = config.get_monster_exp_by_strategy()
         boss_exp = config.get_boss_exp_by_strategy()
         probabilities = data.copying_probabilities
         if probabilities is not None and len(probabilities) != len(data.strategies_pool):
             raise ValueError("Invalid copying probabilities")
-        strategy_gen = MonsterStrategyGenerator(
-            [
-                RandomLevelGeneratorLoader._load_strategy(
-                    item, None if probabilities is None else probabilities[index]
-                )
-                for index, item in enumerate(data.strategies_pool)
-            ],
-            monster_exp,
+        strategy_gen = (
+            MonsterStrategyGenerator()
+            .withStrategiesPool(
+                [
+                    RandomLevelGeneratorLoader._load_strategy(
+                        item, None if probabilities is None else probabilities[index]
+                    )
+                    for index, item in enumerate(data.strategies_pool)
+                ]
+            )
+            .withExpByStrategy(monster_exp)
         )
         if data.type is LevelGeneratorType.COMMON:
             if (
@@ -131,18 +151,28 @@ class RandomLevelGeneratorLoader:
             if saved_boss is None:
                 if saved_level is not None:
                     raise ValueError("Invalid level in section")
-                boss_generator = BossLevelGenerator(
-                    data.width,
-                    data.height,
-                    data.hallway_width_range.minimum,
-                    MonsterParamsGenerator(config.get_boss_param_pool()),
-                    MonsterStrategyGenerator([SimpleMonsterStrategy()], boss_exp),
-                    MonsterAttackGenerator(
-                        [
-                            config.get_boss_prizes(index).get_attack()
-                            for index in range(config.get_boss_prize_pool_size())
-                        ]
-                    ),
+                boss_params_gen = MonsterParamsGenerator().withParamsPool(
+                    config.get_boss_param_pool()
+                )
+                boss_strategy_gen = (
+                    MonsterStrategyGenerator()
+                    .withStrategiesPool([SimpleMonsterStrategy()])
+                    .withExpByStrategy(boss_exp)
+                )
+                boss_attack_gen = MonsterAttackGenerator().withAttackPool(
+                    [
+                        config.get_boss_prizes(index).get_attack()
+                        for index in range(config.get_boss_prize_pool_size())
+                    ]
+                )
+
+                boss_generator = (
+                    BossLevelGenerator()
+                    .withMapSize(data.width, data.height)
+                    .withHallwayWidth(data.hallway_width_range.minimum)
+                    .withParametersGenerator(boss_params_gen)
+                    .withStrategyGenerator(boss_strategy_gen)
+                    .withAttackGenerator(boss_attack_gen)
                 )
                 level_in_section = 1
             else:
@@ -153,18 +183,22 @@ class RandomLevelGeneratorLoader:
                     raise ValueError("Invalid boss generator data")
                 boss_generator = restored_boss
                 level_in_section = saved_level
-            generator = CommonLevelGenerator(
-                data.width,
-                data.height,
-                (data.hallway_width_range.minimum, data.hallway_width_range.maximum),
-                (data.corner_size_range.minimum, data.corner_size_range.maximum),
-                (data.enemies_range.minimum, data.enemies_range.maximum),
-                params_gen,
-                strategy_gen,
+            generator = (
+                CommonLevelGenerator()
+                .withMapSize(data.width, data.height)
+                .withHallwayWidthRange(
+                    (data.hallway_width_range.minimum, data.hallway_width_range.maximum)
+                )
+                .withCornerSizeRange(
+                    (data.corner_size_range.minimum, data.corner_size_range.maximum)
+                )
+                .withEnemiesRange((data.enemies_range.minimum, data.enemies_range.maximum))
+                .withParametersGenerator(params_gen)
+                .withStrategyGenerator(strategy_gen)
+                .withBossLevelGenerator(boss_generator)
+                .withLevelInSection(level_in_section)
+                .withLegacyProgress(saved_boss is None)
             )
-            generator.boss_generator = boss_generator
-            generator.level_in_section = level_in_section
-            generator.legacy_progress = saved_boss is None
             return generator
         if data.type is LevelGeneratorType.BOSS:
             if (
@@ -175,13 +209,21 @@ class RandomLevelGeneratorLoader:
                 or data.enemies_range is not None
             ):
                 raise ValueError("Invalid boss level generator data")
-            return BossLevelGenerator(
-                data.width,
-                data.height,
-                data.hallway_width,
-                params_gen,
-                MonsterStrategyGenerator([SimpleMonsterStrategy()], boss_exp),
-                MonsterAttackGenerator([item.to_attack() for item in data.attacks_pool]),
+            boss_strategy_gen = (
+                MonsterStrategyGenerator()
+                .withStrategiesPool([SimpleMonsterStrategy()])
+                .withExpByStrategy(boss_exp)
+            )
+            boss_attack_gen = MonsterAttackGenerator().withAttackPool(
+                [item.to_attack() for item in data.attacks_pool]
+            )
+            return (
+                BossLevelGenerator()
+                .withMapSize(data.width, data.height)
+                .withHallwayWidth(data.hallway_width)
+                .withParametersGenerator(params_gen)
+                .withStrategyGenerator(boss_strategy_gen)
+                .withAttackGenerator(boss_attack_gen)
             )
         raise ValueError(f"Unsupported level generator: {data.type!r}")
 

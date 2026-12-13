@@ -74,7 +74,9 @@ class Game:
             config.get_start_threshold(),
             config.get_multiplier(),
         )
-        map, enemies, is_section_end = level_generator.generate_level(0, hero, console)
+        map, enemies, is_section_end = (
+            level_generator.withSectionNumber(0).withHero(hero).withConsole(console).build()
+        )
         hero.set_map(map)
         save_date = datetime.now(UTC)
         game = Game(
@@ -286,8 +288,11 @@ class Game:
         section_passed = self._section_passed
         if self._is_section_end:
             section_passed += 1
-        new_map, enemies, is_section_end = self._level_generator.generate_level(
-            section_passed, self._hero, self._console
+        new_map, enemies, is_section_end = (
+            self._level_generator.withSectionNumber(section_passed)
+            .withHero(self._hero)
+            .withConsole(self._console)
+            .build()
         )
         new_map.set_on_terminate_object(self._count_down_on_terminate)
         new_map.set_on_replace_object(self._replace_actor)
