@@ -14,7 +14,7 @@ from map import Cell, Map
 from monsters import IEnemy
 from play_cycle import GlobalConfig, IModelSubscriber
 from play_cycle.game import Game
-from positioning import Position
+from positioning import Direction, ICellObject, Position
 
 SAVE_DATE = datetime(2026, 1, 2, tzinfo=UTC)
 
@@ -253,6 +253,123 @@ def test_next_level_rebuilds_actor_replacement_index(dependencies, build_game):
 
     assert new_map.replace_object(new_enemy, replacement)
     assert game.get_actors() == (dependencies.hero, replacement)
+
+
+@pytest.fixture
+def game_after_copy(dependencies, build_game):
+    dependencies.hero.get_position.return_value = Position(2, 0)
+    dependencies.enemy.get_position.return_value = Position(0, 0)
+    dependencies.enemy.set_position.side_effect = lambda position: setattr(
+        dependencies.enemy.get_position, "return_value", position
+    )
+    clone = MagicMock(spec=IEnemy)
+    clone.get_position.return_value = Position(0, 0)
+    clone.is_inactive.return_value = False
+    dependencies.enemy.clone.return_value = clone
+    game_map = Map.create_from(
+        3,
+        1,
+        [
+            Cell.create_from(Position(0, 0), dependencies.enemy, False),
+            Cell.create_new(Position(1, 0)),
+            Cell.create_from(Position(2, 0), dependencies.hero, False),
+        ],
+        dependencies.hero,
+        dependencies.console,
+    )
+    game = build_game(map=game_map, thing_got=0)
+    dependencies.enemy.step.side_effect = lambda: game_map.move_with_copy(
+        dependencies.enemy, Direction.RIGHT
+    )
+    dependencies.console.draw_object.side_effect = lambda obj: game.stop()
+    game.run_game()
+    return game, game_map, clone, dependencies
+
+
+def test_copy_registers_new_enemy(game_after_copy):
+    game, _, clone, _ = game_after_copy
+    assert game.get_actors()[-1] is clone
+    assert game.get_enemy_count() == 2
+
+
+def test_copy_does_not_act_in_creation_turn(game_after_copy):
+    _, _, clone, _ = game_after_copy
+    clone.step.assert_not_called()
+
+
+def test_copy_acts_on_next_turn(dependencies, build_game):
+    dependencies.hero.get_position.return_value = Position(2, 0)
+    dependencies.enemy.get_position.return_value = Position(0, 0)
+    dependencies.enemy.set_position.side_effect = lambda position: setattr(
+        dependencies.enemy.get_position, "return_value", position
+    )
+    clone = MagicMock(spec=IEnemy)
+    clone.get_position.return_value = Position(0, 0)
+    clone.is_inactive.return_value = False
+    dependencies.enemy.clone.return_value = clone
+    game_map = Map.create_from(
+        3,
+        1,
+        [
+            Cell.create_from(Position(0, 0), dependencies.enemy, False),
+            Cell.create_new(Position(1, 0)),
+            Cell.create_from(Position(2, 0), dependencies.hero, False),
+        ],
+        dependencies.hero,
+        dependencies.console,
+    )
+    game = build_game(map=game_map, thing_got=0)
+    dependencies.enemy.step.side_effect = lambda: game_map.move_with_copy(
+        dependencies.enemy, Direction.RIGHT
+    )
+    dependencies.hero.step.side_effect = lambda: (
+        game.stop() if dependencies.hero.step.call_count == 3 else None
+    )
+    clone.step.side_effect = game.stop
+
+    game.run_game()
+
+    clone.step.assert_called_once_with()
+    assert game.get_ticks() == 2
+
+
+def test_replacement_of_copy_updates_actor_index(game_after_copy):
+    game, game_map, clone, _ = game_after_copy
+    replacement = MagicMock(spec=IEnemy)
+    replacement.get_position.return_value = Position(0, 0)
+    assert game_map.replace_object(clone, replacement)
+    assert game.get_actors()[-1] is replacement
+
+
+def test_copying_non_enemy_does_not_register_actor(dependencies, build_game):
+    obj = MagicMock(spec=ICellObject)
+    obj.get_position.return_value = Position(0, 0)
+    obj.set_position.side_effect = lambda position: setattr(
+        obj.get_position, "return_value", position
+    )
+    clone = MagicMock(spec=ICellObject)
+    clone.get_position.return_value = Position(0, 0)
+    obj.clone.return_value = clone
+    dependencies.enemy.get_position.return_value = Position(2, 0)
+    dependencies.hero.get_position.return_value = Position(3, 0)
+    game_map = Map.create_from(
+        4,
+        1,
+        [
+            Cell.create_from(Position(0, 0), obj, False),
+            Cell.create_new(Position(1, 0)),
+            Cell.create_from(Position(2, 0), dependencies.enemy, False),
+            Cell.create_from(Position(3, 0), dependencies.hero, False),
+        ],
+        dependencies.hero,
+        dependencies.console,
+    )
+    game = build_game(map=game_map)
+    assert game_map.move_with_copy(obj, Direction.RIGHT)
+    assert (game.get_actors(), game.get_enemy_count()) == (
+        (dependencies.hero, dependencies.enemy),
+        1,
+    )
 
 
 def test_next_level_resets_victory(dependencies, build_game):

@@ -35,6 +35,7 @@ class StrategyType(StrEnum):
     SIMPLE = "simple"
     PASSIVE = "passive"
     COWARDLY = "cowardly"
+    COPYING = "copying"
 
 
 class LevelGeneratorType(StrEnum):
@@ -168,6 +169,7 @@ class ActorData:
     confusion_turns: int | None = None
     level_threshold: int | None = None
     multiplier: float | None = None
+    copying_probability: float | None = None
 
 
 @dataclass
@@ -211,6 +213,7 @@ class GeneratorData:
     enemies_range: RangeData | None = None
     attacks_pool: list[AttackData] | None = None
     params_by_strategy: dict[str, ParamsData | int] | None = None
+    copying_probabilities: list[float | None] | None = None
 
 
 @dataclass
@@ -405,6 +408,7 @@ class SaveDataCodec:
                 "exp",
                 "level_threshold",
                 "multiplier",
+                "copying_probability",
             }
         )
         SaveDataCodec._fields(data, common, optional)
@@ -416,7 +420,9 @@ class SaveDataCodec:
             required |= {"exp", "level_threshold", "multiplier"}
         else:
             required.add("exp")
-        SaveDataCodec._fields(data, required, frozenset({"wrapped", "confusion_turns"}))
+        SaveDataCodec._fields(
+            data, required, frozenset({"wrapped", "confusion_turns", "copying_probability"})
+        )
         return ActorData(
             kind,
             SaveDataCodec._params(data["params"]),
@@ -437,6 +443,11 @@ class SaveDataCodec:
                 else None
             ),
             multiplier=(SaveDataCodec._float(data["multiplier"]) if "multiplier" in data else None),
+            copying_probability=(
+                SaveDataCodec._float(data["copying_probability"])
+                if "copying_probability" in data
+                else None
+            ),
         )
 
     @staticmethod
@@ -478,6 +489,7 @@ class SaveDataCodec:
             "level_in_section",
             "boss",
             "params_by_strategy",
+            "copying_probabilities",
         }
         SaveDataCodec._fields(data, common, frozenset(optional))
         kind = LevelGeneratorType(SaveDataCodec._string(data["type"]))
@@ -487,7 +499,9 @@ class SaveDataCodec:
                 required |= {"boss", "level_in_section"}
         else:
             required = common | {"hallway_width", "attacks_pool"}
-        SaveDataCodec._fields(data, required, frozenset({"params_by_strategy"}))
+        SaveDataCodec._fields(
+            data, required, frozenset({"params_by_strategy", "copying_probabilities"})
+        )
         mapping = data.get("params_by_strategy")
         if mapping is not None and not isinstance(mapping, dict):
             raise ValueError("Invalid strategy parameter mapping")
@@ -497,6 +511,12 @@ class SaveDataCodec:
             height=SaveDataCodec._integer(data["height"]),
             params_pool=SaveDataCodec._list(data["params_pool"], SaveDataCodec._params),
             strategies_pool=SaveDataCodec._list(data["strategies_pool"], SaveDataCodec._strategy),
+            copying_probabilities=SaveDataCodec._list(
+                data["copying_probabilities"],
+                lambda value: None if value is None else SaveDataCodec._float(value),
+            )
+            if "copying_probabilities" in data
+            else None,
             params_by_strategy={
                 SaveDataCodec._string(k): (
                     SaveDataCodec._params(v) if isinstance(v, dict) else SaveDataCodec._integer(v)

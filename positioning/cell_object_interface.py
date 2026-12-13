@@ -4,6 +4,10 @@ from positioning.position import Position
 
 
 class ICellObject(ABC):
+    def clone(self) -> "ICellObject | None":
+        """Return a copy, or None when this object does not support copying."""
+        return None
+
     @abstractmethod
     def get_position(self) -> Position | None:
         """Return the object position, or None if it is not placed."""

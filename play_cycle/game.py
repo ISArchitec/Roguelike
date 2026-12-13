@@ -10,6 +10,7 @@ from game import IActor
 from generation import ILevelGenerator
 from hero import Hero, IEvent
 from map import Map
+from monsters import IEnemy
 from play_cycle import GlobalConfig, IModelSubscriber
 from positioning import ICellObject, Position
 
@@ -52,6 +53,7 @@ class Game:
         self._save_date = save_date
         self._map.set_on_terminate_object(self._count_down_on_terminate)
         self._map.set_on_replace_object(self._replace_actor)
+        self._map.set_on_copy_object(self._register_copy)
         for card in self._hero.get_id_cards():
             card.set_tick_getter(self.get_ticks)
 
@@ -171,8 +173,9 @@ class Game:
         return self._save_date
 
     def _tick(self) -> None:
-        for actor in self._actors:
-            if isinstance(actor, ICellObject) and actor.is_inactive():  # TODO:
+        for index in range(len(self._actors)):
+            actor = self._actors[index]
+            if isinstance(actor, ICellObject) and actor.is_inactive():
                 continue
             cast(IActor, actor).step()
         self._ticks += 1
@@ -232,6 +235,13 @@ class Game:
         del self._actor_indices[id(old)]
         self._actor_indices[id(new)] = index
 
+    def _register_copy(self, obj: ICellObject) -> None:
+        if not isinstance(obj, IEnemy):
+            return
+        self._actor_indices[id(obj)] = len(self._actors)
+        self._actors.append(obj)
+        self._enemy_count += 1
+
     @staticmethod
     def _create_initial_inventory(config: GlobalConfig) -> list[OneTimeBonus]:
         pool_size = config.get_initial_thing_pool_size()
@@ -281,6 +291,7 @@ class Game:
         )
         new_map.set_on_terminate_object(self._count_down_on_terminate)
         new_map.set_on_replace_object(self._replace_actor)
+        new_map.set_on_copy_object(self._register_copy)
         self._hero.reset_id_card()
         self._hero.set_map(new_map)
         self._section_passed = section_passed

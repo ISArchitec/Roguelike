@@ -20,10 +20,10 @@ Player -> Console: save / q / EOF / SIGTERM
 Console -> GameLoader: save_to_file(game, path)
 GameLoader -> Game: has_lost_level(); получить состояние через getters
 GameLoader -> GeneratorLoader: save_to(generator)
-GeneratorLoader --> GameLoader: состояние генератора и level_in_section
+GeneratorLoader --> GameLoader: состояние генератора, стратегии и p копирования
 loop Герой и враги
     GameLoader -> ActorLoader: save_to(actor)
-    ActorLoader --> GameLoader: характеристики, позиция, инвентарь / стратегия / атака
+    ActorLoader --> GameLoader: характеристики, позиция, инвентарь / стратегия (p при копировании) / атака
     note right of ActorLoader: Для ConfusingDecorator: wrapped=true и confusion_turns=оставшиеся ходы.
 end
 GameLoader -> MapLoader: save_to(map, actors)

@@ -20,6 +20,10 @@ alt Обычный монстр
     alt SimpleMonsterStrategy — агрессивный
         Strategy -> Map: find_path_to_hero(position)
         Map --> Strategy: List<Direction>
+    else CopyingMonsterStrategy — копирование
+        Strategy -> Map: find_path_to_hero(position)
+        Map --> Strategy: List<Direction>
+        note right of Strategy: Каждый шаг получает флаг copying с вероятностью p.
     else PassiveMonsterStrategy — пассивный
         loop Для каждой соседней клетки
             Strategy -> Map: is_free(position.move(direction))
@@ -38,7 +42,7 @@ alt Обычный монстр
             end
         end
     end
-    Strategy --> Monster: List<MonsterAction>
+    Strategy --> Monster: List<MonsterAction(direction, copying)>
     loop Для каждого действия
         alt Следующая клетка — позиция героя
             Monster -> Map: interact(monster, direction, attack)
@@ -49,7 +53,18 @@ alt Обычный монстр
                 Map -> Map: удалить героя с клетки без callback счётчика врагов
             end
             Map --> Monster: succeeded: Bool
-        else Перемещение
+        else Перемещение с копированием
+            Monster -> Map: move_with_copy(monster, direction)
+            alt Соседняя клетка свободна
+                Map -> Monster: clone()
+                Monster --> Map: copy
+                Map -> Map: оставить copy в старой клетке; переместить monster
+                Map -> Game: уведомить о новой копии
+                note right of Game: Копия увеличивает enemy_count и ходит со следующего тика.
+            else Клетка занята или копия недоступна
+                Map --> Monster: False, состояние не меняется
+            end
+        else Обычное перемещение
             Monster -> Map: move(monster, direction)
             Map --> Monster: moved: Bool
         end
@@ -65,7 +80,7 @@ else Контуженый обычный монстр
     Confused -> Confused: remaining_turns -= 1
     opt Осталось 0 ходов
         Confused -> Map: replace_object(self, monster)
-        Map -> Game: _replace_actor(self, monster) через callback
+        Map -> Game: уведомить о замене актёра
     end
 end
 @enduml

@@ -5,7 +5,7 @@ import pytest
 
 from area_attacks import CircleAttack
 from bonuses import Certificate, OneTimeBonus
-from game import ActorParams
+from game import ActorParams, IAreaAttack
 from hero import Hero, IEvent, MovingEvent, SpecialAttackEvent
 from map import Cell, Map, MapBuilder
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
@@ -542,3 +542,151 @@ def test_hero_try_move_returns_interaction_result(succeeded):
     hero.set_map(game_map)
     assert hero.try_move(Direction.RIGHT) is succeeded
     game_map.interact.assert_called_once_with(hero, Direction.RIGHT, 5)
+
+
+def make_copying_map(hero_x=2, walls=(), hero=None):
+    hero = MagicMock(spec=Hero) if hero is None else hero
+    hero.get_position.return_value = Position(hero_x, 0)
+    cells = [
+        Cell.create_from(Position(x, 0), hero if x == hero_x else None, x in walls)
+        for x in range(3)
+    ]
+    return Map.create_from(3, 1, cells, hero, MagicMock(spec=IModelSubscriber)), cells
+
+
+def test_copying_move_leaves_clone_behind_and_moves_original():
+    game_map, cells = make_copying_map()
+    monster = Monster(
+        ActorParams(10, 0, 1, 1), Position(0, 0), game_map, SimpleMonsterStrategy(), 10
+    )
+    game_map.add_object(monster)
+
+    assert game_map.move_with_copy(monster, Direction.RIGHT)
+    assert (
+        isinstance(cells[0].get_object(), Monster)
+        and cells[0].get_object() is not monster
+        and cells[1].get_object() is monster
+    )
+
+
+def test_copying_move_preserves_clone_source_position():
+    game_map, cells = make_copying_map()
+    monster = Monster(
+        ActorParams(10, 0, 1, 1), Position(0, 0), game_map, SimpleMonsterStrategy(), 10
+    )
+    game_map.add_object(monster)
+
+    game_map.move_with_copy(monster, Direction.RIGHT)
+
+    clone = cells[0].get_object()
+    assert isinstance(clone, Monster)
+    assert (clone.get_position(), monster.get_position()) == (Position(0, 0), Position(1, 0))
+
+
+@pytest.mark.parametrize("enemy_type", [Monster, BossMonster])
+def test_enemy_step_executes_copying_movement(enemy_type):
+    game_map, cells = make_copying_map()
+    strategy = MagicMock(spec=IMonsterStrategy)
+    strategy.action.return_value = [MonsterAction(Direction.RIGHT, copying=True)]
+    params = ActorParams(10, 0, 1, 1)
+    position = Position(0, 0)
+    if enemy_type is BossMonster:
+        enemy = BossMonster(params, position, game_map, strategy, MagicMock(spec=IAreaAttack), 10)
+    else:
+        enemy = Monster(params, position, game_map, strategy, 10)
+    game_map.add_object(enemy)
+
+    enemy.step()
+
+    assert isinstance(cells[0].get_object(), enemy_type) and cells[0].get_object() is not enemy
+    assert cells[1].get_object() is enemy
+
+
+@pytest.mark.parametrize("enemy_type", [Monster, BossMonster])
+def test_enemy_step_attacks_hero_without_copying(enemy_type):
+    hero = MagicMock(spec=Hero)
+    game_map, cells = make_copying_map(hero_x=1, hero=hero)
+    hero.is_inactive.return_value = False
+    hero.interact.return_value = hero
+    game_map.set_on_terminate_object(MagicMock())
+    strategy = MagicMock(spec=IMonsterStrategy)
+    strategy.action.return_value = [MonsterAction(Direction.RIGHT, copying=True)]
+    params = ActorParams(10, 0, 3, 1)
+    position = Position(0, 0)
+    if enemy_type is BossMonster:
+        enemy = BossMonster(params, position, game_map, strategy, MagicMock(spec=IAreaAttack), 10)
+    else:
+        enemy = Monster(params, position, game_map, strategy, 10)
+    game_map.add_object(enemy)
+
+    enemy.step()
+
+    assert cells[0].get_object() is enemy
+    hero.interact.assert_called_once_with(3)
+
+
+@pytest.mark.parametrize("hero_x,walls", [(1, ()), (2, (1,))])
+def test_copying_move_does_not_clone_into_occupied_cell_or_wall(hero_x, walls):
+    game_map, _ = make_copying_map(hero_x, walls)
+    obj = MagicMock(spec=ICellObject)
+    obj.get_position.return_value = Position(0, 0)
+    game_map.add_object(obj)
+
+    assert not game_map.move_with_copy(obj, Direction.RIGHT)
+    obj.clone.assert_not_called()
+
+
+def test_copying_move_does_not_move_object_without_clone():
+    game_map, cells = make_copying_map()
+    certificate = Certificate(ActorParams(1, 0, 0, 0))
+    certificate.set_position(Position(0, 0))
+    game_map.add_object(certificate)
+
+    assert not game_map.move_with_copy(certificate, Direction.RIGHT)
+    assert cells[0].get_object() is certificate and cells[1].empty()
+
+
+def test_copying_move_notifies_callback_about_generic_cell_object():
+    game_map, _ = make_copying_map()
+    obj = MagicMock(spec=ICellObject)
+    obj.get_position.return_value = Position(0, 0)
+    obj.set_position.side_effect = lambda position: setattr(
+        obj.get_position, "return_value", position
+    )
+    clone = MagicMock(spec=ICellObject)
+    clone.get_position.return_value = Position(0, 0)
+    obj.clone.return_value = clone
+    game_map.add_object(obj)
+    callback = MagicMock()
+    game_map.set_on_copy_object(callback)
+
+    assert game_map.move_with_copy(obj, Direction.RIGHT)
+    callback.assert_called_once_with(clone)
+
+
+def test_copying_move_rejects_object_missing_from_its_source_cell():
+    game_map, _ = make_copying_map()
+    obj = MagicMock(spec=ICellObject)
+    obj.get_position.return_value = Position(0, 0)
+
+    assert not game_map.move_with_copy(obj, Direction.RIGHT)
+    obj.clone.assert_not_called()
+
+
+def test_copying_move_rejects_destination_outside_map():
+    game_map, _ = make_copying_map()
+    obj = MagicMock(spec=ICellObject)
+    obj.get_position.return_value = Position(0, 0)
+    game_map.add_object(obj)
+
+    assert not game_map.move_with_copy(obj, Direction.LEFT)
+    obj.clone.assert_not_called()
+
+
+def test_copying_move_rejects_object_without_position():
+    game_map, _ = make_copying_map()
+    obj = MagicMock(spec=ICellObject)
+    obj.get_position.return_value = None
+
+    assert not game_map.move_with_copy(obj, Direction.RIGHT)
+    obj.clone.assert_not_called()

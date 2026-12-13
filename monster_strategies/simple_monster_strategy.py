@@ -24,4 +24,5 @@ class SimpleMonsterStrategy(IMonsterStrategy):
         return [MonsterAction(direction) for direction in directions]
 
     def get_name(self) -> str:
+        """Return the name used to select this strategy's monster parameters."""
         return "simple"

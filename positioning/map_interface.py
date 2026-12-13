@@ -12,6 +12,11 @@ class IMap(ABC):
         pass
 
     @abstractmethod
+    def move_with_copy(self, obj: ICellObject, direction: Direction) -> bool:
+        """Move a cloneable object into a free cell and leave its copy behind."""
+        pass
+
+    @abstractmethod
     def interact(self, obj: ICellObject, direction: Direction, force: int) -> bool:
         """Apply force to an object in a neighboring cell."""
         pass

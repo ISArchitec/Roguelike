@@ -23,6 +23,7 @@ class Map(IMap):
         self._console = console
         self._on_terminate_object: Callable[[int], None] | None = None
         self._on_replace_object: Callable[[IActor, IActor], None] | None = None
+        self._on_copy_object: Callable[[ICellObject], None] | None = None
         self._hero = hero
 
     @staticmethod
@@ -41,6 +42,10 @@ class Map(IMap):
     def set_on_replace_object(self, callback: Callable[[IActor, IActor], None]) -> None:
         """Set the callback invoked when one actor replaces another."""
         self._on_replace_object = callback
+
+    def set_on_copy_object(self, callback: Callable[[ICellObject], None]) -> None:
+        """Set the callback invoked after a copied object enters the map."""
+        self._on_copy_object = callback
 
     def draw(self) -> None:
         """Send walls and map occupants to the event subscriber for rendering."""
@@ -68,6 +73,29 @@ class Map(IMap):
         obj.set_position(target_position)
         source.remove_cell_object(obj)
         target.add_cell_object(obj)
+        self._console.register_move(position, direction)
+        return True
+
+    def move_with_copy(self, obj: ICellObject, direction: Direction) -> bool:
+        """Copy a cloneable object, move it into a free cell, and leave the copy behind."""
+        position = obj.get_position()
+        if position is None:
+            return False
+        source = self._get_cell(position)
+        if source is None or not source.check_in(obj):
+            return False
+        target = self._get_cell(position.move(direction))
+        if target is None or target.is_wall() or not target.empty():
+            return False
+        clone = obj.clone()
+        if clone is None:
+            return False
+        obj.set_position(position.move(direction))
+        source.remove_cell_object(obj)
+        source.add_cell_object(clone)
+        target.add_cell_object(obj)
+        if self._on_copy_object is not None:
+            self._on_copy_object(clone)
         self._console.register_move(position, direction)
         return True
 

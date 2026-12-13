@@ -6,6 +6,8 @@ skinparam sequenceLifeLineBackgroundColor white
 skinparam sequenceMessageAlign center
 title Генерация уровня
 
+participant Console
+participant GlobalConfig as Config
 participant Game
 participant CommonLevelGenerator as Common
 participant BossLevelGenerator as Boss
@@ -14,6 +16,9 @@ participant Hero
 participant Map
 participant "Генераторы параметров, стратегии и атаки" as Factories
 
+Console -> Config: get_copying_probability()
+Config --> Console: p
+Console -> Factories: создать пул, включая CopyingMonsterStrategy(p)
 Game -> Common: generate_level(section_number, hero, console)
 alt Пятый уровень секции и задан boss_generator
     Common -> Boss: generate_level(section_number, hero, console)
@@ -48,4 +53,6 @@ end
 Common --> Game: (map, enemies, is_section_end)
 Game -> Hero: set_map(map)
 Game -> Map: set_on_terminate_object(callback)
+Game -> Map: set_on_replace_object(callback)
+Game -> Map: set_on_copy_object(callback)
 @enduml
