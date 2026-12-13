@@ -248,37 +248,50 @@ class Console(IModelSubscriber):
             width, height = config.get_map_size()
             monster_exp = config.get_monster_exp_by_strategy()
             boss_exp = config.get_boss_exp_by_strategy()
-            generator = CommonLevelGenerator(
-                width,
-                height,
-                (2, 2),
-                (1, 1),
-                (2, 3),
-                MonsterParamsGenerator(
-                    config.get_monster_param_pool(), config.get_monster_params_by_strategy()
-                ),
-                MonsterStrategyGenerator(
-                    [
-                        SimpleMonsterStrategy(),
-                        PassiveMonsterStrategy(),
-                        CowardlyMonsterStrategy(),
-                        CopyingMonsterStrategy(config.get_copying_probability()),
-                    ],
-                    monster_exp,
-                ),
+            params_gen = MonsterParamsGenerator().withParamsPool(config.get_monster_param_pool())
+            params_by_strategy = config.get_monster_params_by_strategy()
+            if params_by_strategy is not None:
+                params_gen = params_gen.withParamsByStrategy(params_by_strategy)
+            generator = (
+                CommonLevelGenerator()
+                .withMapSize(width, height)
+                .withHallwayWidthRange((2, 2))
+                .withCornerSizeRange((1, 1))
+                .withEnemiesRange((2, 3))
+                .withParametersGenerator(params_gen)
+                .withStrategyGenerator(
+                    MonsterStrategyGenerator()
+                    .withStrategiesPool(
+                        [
+                            SimpleMonsterStrategy(),
+                            PassiveMonsterStrategy(),
+                            CowardlyMonsterStrategy(),
+                            CopyingMonsterStrategy(config.get_copying_probability()),
+                        ]
+                    )
+                    .withExpByStrategy(monster_exp)
+                )
             )
-            generator.boss_generator = BossLevelGenerator(
-                width,
-                height,
-                2,
-                MonsterParamsGenerator(config.get_boss_param_pool()),
-                MonsterStrategyGenerator([SimpleMonsterStrategy()], boss_exp),
-                MonsterAttackGenerator(
-                    [
-                        config.get_boss_prizes(index).get_attack()
-                        for index in range(config.get_boss_prize_pool_size())
-                    ]
-                ),
+            generator.boss_generator = (
+                BossLevelGenerator()
+                .withMapSize(width, height)
+                .withHallwayWidth(2)
+                .withParametersGenerator(
+                    MonsterParamsGenerator().withParamsPool(config.get_boss_param_pool())
+                )
+                .withStrategyGenerator(
+                    MonsterStrategyGenerator()
+                    .withStrategiesPool([SimpleMonsterStrategy()])
+                    .withExpByStrategy(boss_exp)
+                )
+                .withAttackGenerator(
+                    MonsterAttackGenerator().withAttackPool(
+                        [
+                            config.get_boss_prizes(index).get_attack()
+                            for index in range(config.get_boss_prize_pool_size())
+                        ]
+                    )
+                )
             )
             self._game = Game.create_new(generator, self._events, self)
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:

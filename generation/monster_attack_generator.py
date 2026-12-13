@@ -4,9 +4,10 @@ from game import IAreaAttack
 
 
 class MonsterAttackGenerator:
-    def __init__(self, attack_pool: list[IAreaAttack]):
+    def withAttackPool(self, attack_pool: list[IAreaAttack]):
         self.attack_pool = attack_pool
+        return self
 
-    def generate_monster_attack(self) -> IAreaAttack:
+    def build(self) -> IAreaAttack:
         """Choose a special attack at random from the pool."""
         return random.choice(self.attack_pool)
