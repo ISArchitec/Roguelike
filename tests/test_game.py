@@ -43,7 +43,10 @@ def dependencies():
     console = MagicMock(spec=IModelSubscriber)
     console.choose_from_cards.return_value = 0
     generator = MagicMock(spec=ILevelGenerator)
-    generator.generate_level.return_value = (game_map, [enemy], False)
+    generator.withSectionNumber.return_value = generator
+    generator.withHero.return_value = generator
+    generator.withConsole.return_value = generator
+    generator.build.return_value = (game_map, [enemy], False)
     with patch("play_cycle.game.GlobalConfig.get_instance", return_value=config):
         yield SimpleNamespace(
             config=config,
@@ -86,13 +89,14 @@ def test_new_game_registers_save(dependencies):
 
 def test_new_game_generates_first_level(dependencies):
     Game.create_new(dependencies.generator, Queue(), dependencies.console)
-    section, _, console = dependencies.generator.generate_level.call_args.args
-    assert (section, console) == (0, dependencies.console)
+    dependencies.generator.build.assert_called_once_with()
+    dependencies.generator.withSectionNumber.assert_called_once_with(0)
+    dependencies.generator.withConsole.assert_called_once_with(dependencies.console)
 
 
 def test_new_game_copies_initial_inventory(dependencies):
     Game.create_new(dependencies.generator, Queue(), dependencies.console)
-    hero = dependencies.generator.generate_level.call_args.args[1]
+    hero = dependencies.generator.withHero.call_args.args[0]
     bonuses = list(hero.get_one_time_bonuses())
     assert len(bonuses) == 2
     assert (
@@ -179,7 +183,7 @@ def test_final_victory_does_not_generate_next_level(dependencies, build_game):
     game = build_game(section_passed=4, is_section_end=True, enemy_count=0, thing_got=0)
     game.run_game()
     dependencies.console.on_total_won.assert_called_once_with()
-    dependencies.generator.generate_level.assert_not_called()
+    dependencies.generator.build.assert_not_called()
 
 
 @pytest.mark.parametrize("is_section_end, next_section", [(False, 1), (True, 2)])
@@ -188,16 +192,17 @@ def test_victory_generates_next_level(dependencies, build_game, is_section_end, 
     dependencies.hero.step.side_effect = game.stop
     game.run_game()
     dependencies.console.on_won.assert_called_once_with()
-    dependencies.generator.generate_level.assert_called_once_with(
-        next_section, dependencies.hero, dependencies.console
-    )
+    dependencies.generator.build.assert_called_once_with()
+    dependencies.generator.withSectionNumber.assert_called_once_with(next_section)
+    dependencies.generator.withHero.assert_called_once_with(dependencies.hero)
+    dependencies.generator.withConsole.assert_called_once_with(dependencies.console)
 
 
 def test_next_level_replaces_map_and_enemies(dependencies, build_game):
     new_map = MagicMock(spec=Map)
     new_enemy = MagicMock(spec=IEnemy)
     new_enemy.is_inactive.return_value = False
-    dependencies.generator.generate_level.return_value = (new_map, [new_enemy], False)
+    dependencies.generator.build.return_value = (new_map, [new_enemy], False)
     game = build_game(enemy_count=0, thing_got=0)
     dependencies.hero.step.side_effect = game.stop
     game.run_game()
@@ -244,7 +249,7 @@ def test_next_level_rebuilds_actor_replacement_index(dependencies, build_game):
         dependencies.hero,
         dependencies.console,
     )
-    dependencies.generator.generate_level.return_value = (new_map, [new_enemy], False)
+    dependencies.generator.build.return_value = (new_map, [new_enemy], False)
     game = build_game(enemy_count=0, thing_got=0)
     dependencies.hero.step.side_effect = game.stop
     game.run_game()
@@ -524,14 +529,20 @@ def test_game_termination_callback_awards_experience():
     # Create game with real hero and map
     from generation import CommonLevelGenerator, MonsterParamsGenerator, MonsterStrategyGenerator
 
-    generator = CommonLevelGenerator(
-        60,
-        40,
-        (3, 3),
-        (2, 2),
-        (1, 1),
-        MonsterParamsGenerator([ActorParams(10, 1, 3, 2)]),
-        MonsterStrategyGenerator([SimpleMonsterStrategy()], {"simple": 10}),
+    generator = (
+        CommonLevelGenerator()
+        .withMapSize(60, 40)
+        .withHallwayWidthRange((3, 3))
+        .withCornerSizeRange((2, 2))
+        .withEnemiesRange((1, 1))
+        .withParametersGenerator(
+            MonsterParamsGenerator().withParamsPool([ActorParams(10, 1, 3, 2)])
+        )
+        .withStrategyGenerator(
+            MonsterStrategyGenerator()
+            .withStrategiesPool([SimpleMonsterStrategy()])
+            .withExpByStrategy({"simple": 10})
+        )
     )
 
     Game(

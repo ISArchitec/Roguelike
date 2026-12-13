@@ -10,26 +10,61 @@ from positioning import Position
 
 
 class BossLevelGenerator(ILevelGenerator):
-    def __init__(
-        self,
-        width: int,
-        height: int,
-        hallway_width: int,
-        params_gen: MonsterParamsGenerator,
-        strategy_gen: MonsterStrategyGenerator,
-        attack_gen: MonsterAttackGenerator,
-    ):
+    def __init__(self) -> None:
+        self.map_width: int | None = None
+        self.map_height: int | None = None
+        self.hallway_width: int | None = None
+        self.params_gen: MonsterParamsGenerator | None = None
+        self.strategy_gen: MonsterStrategyGenerator | None = None
+        self.attack_gen: MonsterAttackGenerator | None = None
+        self.section_number: int | None = None
+        self.hero: Hero | None = None
+        self.console: IModelSubscriber | None = None
+
+    def withMapSize(self, width: int, height: int) -> "BossLevelGenerator":
         self.map_width = width
         self.map_height = height
-        self.hallway_width = hallway_width
-        self.params_gen = params_gen
-        self.strategy_gen = strategy_gen
-        self.attack_gen = attack_gen
+        return self
 
-    def generate_level(
-        self, section_number: int, hero: Hero, console: IModelSubscriber
-    ) -> tuple[Map, list[IEnemy], bool]:
+    def withHallwayWidth(self, hallway_width: int) -> "BossLevelGenerator":
+        self.hallway_width = hallway_width
+        return self
+
+    def withParametersGenerator(self, params_gen: MonsterParamsGenerator) -> "BossLevelGenerator":
+        self.params_gen = params_gen
+        return self
+
+    def withStrategyGenerator(self, strategy_gen: MonsterStrategyGenerator) -> "BossLevelGenerator":
+        self.strategy_gen = strategy_gen
+        return self
+
+    def withAttackGenerator(self, attack_gen: MonsterAttackGenerator) -> "BossLevelGenerator":
+        self.attack_gen = attack_gen
+        return self
+
+    def withSectionNumber(self, section_number: int) -> "BossLevelGenerator":
+        self.section_number = section_number
+        return self
+
+    def withHero(self, hero: Hero) -> "BossLevelGenerator":
+        self.hero = hero
+        return self
+
+    def withConsole(self, console: IModelSubscriber) -> "BossLevelGenerator":
+        self.console = console
+        return self
+
+    def build(self) -> tuple[Map, list[IEnemy], bool]:
         """Create a hallway level with the hero and a boss that ends the section."""
+        assert self.map_width is not None
+        assert self.map_height is not None
+        assert self.hallway_width is not None
+        assert self.params_gen is not None
+        assert self.strategy_gen is not None
+        assert self.attack_gen is not None
+        assert self.section_number is not None
+        assert self.hero is not None
+        assert self.console is not None
         # For now there will be only one type of map.
         # In the future, there can be randomly generated type of map
         # Simple hallway from top to bottom
@@ -41,17 +76,17 @@ class BossLevelGenerator(ILevelGenerator):
             self.map_height,
             False,
         )
-        hero.set_position(Position(self.map_width // 2, 0))
-        map_builder.add_hero(hero)
-        map = map_builder.to_map(console)
-        strategy, exp = self.strategy_gen.generate_monster_strategy()
+        self.hero.set_position(Position(self.map_width // 2, 0))
+        map_builder.add_hero(self.hero)
+        map = map_builder.to_map(self.console)
+        strategy, exp = self.strategy_gen.build()
         enemies = [
             BossMonster(
-                self.params_gen.generate_monster_params(section_number),
+                self.params_gen.withSectionNumber(self.section_number).build(),
                 Position(self.map_width // 2, self.map_height - 1),
                 map,
                 strategy,
-                self.attack_gen.generate_monster_attack(),
+                self.attack_gen.build(),
                 exp,
             )
         ]

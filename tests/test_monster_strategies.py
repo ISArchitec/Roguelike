@@ -1,6 +1,7 @@
 import json
 from dataclasses import asdict
 from queue import Queue
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -85,30 +86,52 @@ def test_strategy_and_confusion_survive_actor_save(strategy):
 
 
 def test_parameters_are_selected_by_strategy_and_scaled():
-    generator = MonsterParamsGenerator([], {"passive": ActorParams(8, 2, 1, 2)})
-    params = generator.generate_monster_params(2, "passive")
+    generator = (
+        MonsterParamsGenerator()
+        .withParamsPool([])
+        .withParamsByStrategy({"passive": ActorParams(8, 2, 1, 2)})
+        .withSectionNumber(2)
+        .withStrategyName("passive")
+    )
+    params = generator.build()
     assert (params.health, params.defence, params.attack, params.speed) == (16, 4, 2, 2)
 
 
 def test_generator_mapping_and_strategies_survive_save():
-    params = MonsterParamsGenerator(
-        [ActorParams(8, 2, 1, 1), ActorParams(6, 0, 1, 2)],
-        {"passive": ActorParams(8, 2, 1, 1), "cowardly": ActorParams(6, 0, 1, 2)},
+    params = (
+        MonsterParamsGenerator()
+        .withParamsPool([ActorParams(8, 2, 1, 1), ActorParams(6, 0, 1, 2)])
+        .withParamsByStrategy(
+            {"passive": ActorParams(8, 2, 1, 1), "cowardly": ActorParams(6, 0, 1, 2)}
+        )
     )
-    strategies = MonsterStrategyGenerator(
-        [PassiveMonsterStrategy(), CowardlyMonsterStrategy()], {"passive": 8, "cowardly": 12}
+    strategies = (
+        MonsterStrategyGenerator()
+        .withStrategiesPool([PassiveMonsterStrategy(), CowardlyMonsterStrategy()])
+        .withExpByStrategy({"passive": 8, "cowardly": 12})
     )
-    generator = CommonLevelGenerator(20, 12, (2, 3), (1, 2), (1, 2), params, strategies)
+    generator = (
+        CommonLevelGenerator()
+        .withMapSize(20, 12)
+        .withHallwayWidthRange((2, 3))
+        .withCornerSizeRange((1, 2))
+        .withEnemiesRange((1, 2))
+        .withParametersGenerator(params)
+        .withStrategyGenerator(strategies)
+    )
     saved = RandomLevelGeneratorLoader.save_to(generator)
     decoded = SaveDataCodec._generator(
         json.loads(json.dumps(SaveDataCodec._omit_none(asdict(saved))))
     )
     restored = RandomLevelGeneratorLoader.load_from(decoded)
     assert isinstance(restored, CommonLevelGenerator)
-    mapping = restored.params_gen.params_by_strategy
+    params_gen = cast(MonsterParamsGenerator, restored.params_gen)
+    strategy_gen = cast(MonsterStrategyGenerator, restored.strategy_gen)
+    mapping = params_gen.params_by_strategy
     assert mapping is not None
     assert (mapping["passive"].health, mapping["cowardly"].speed) == (8, 2)
-    assert [type(strategy) for strategy in restored.strategy_gen.strategies_pool] == [
+    assert strategy_gen.strategies_pool is not None
+    assert [type(strategy) for strategy in strategy_gen.strategies_pool] == [
         PassiveMonsterStrategy,
         CowardlyMonsterStrategy,
     ]
@@ -130,13 +153,18 @@ def test_legacy_index_mapping_is_loaded():
     )
     restored = RandomLevelGeneratorLoader.load_from(data)
     assert isinstance(restored, CommonLevelGenerator)
-    assert restored.params_gen.generate_monster_params(1, "passive").health == 8
+    assert restored.params_gen is not None
+    assert restored.params_gen.withSectionNumber(1).withStrategyName("passive").build().health == 8
 
 
 def test_strategy_name_is_required_when_parameters_are_mapped():
-    generator = MonsterParamsGenerator([], {"passive": ActorParams(8, 2, 1, 1)})
+    generator = (
+        MonsterParamsGenerator()
+        .withParamsByStrategy({"passive": ActorParams(8, 2, 1, 1)})
+        .withSectionNumber(1)
+    )
     with pytest.raises(ValueError, match="strategy name"):
-        generator.generate_monster_params(1)
+        generator.build()
 
 
 def test_passive_monster_moves_to_a_free_cell_without_attacking():

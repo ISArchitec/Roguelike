@@ -3,6 +3,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from queue import Queue
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -63,17 +64,24 @@ def game():
     )
     game_map.add_object(enemy)
     game_map.add_object(boss)
+    params_gen = MonsterParamsGenerator().withParamsPool([ActorParams(10, 1, 3, 2)])
+    strategy_gen = (
+        MonsterStrategyGenerator()
+        .withStrategiesPool([SimpleMonsterStrategy()])
+        .withExpByStrategy({"simple": 10})
+    )
+    level_gen = (
+        CommonLevelGenerator()
+        .withMapSize(60, 40)
+        .withHallwayWidthRange((3, 3))
+        .withCornerSizeRange((2, 2))
+        .withEnemiesRange((1, 2))
+        .withParametersGenerator(params_gen)
+        .withStrategyGenerator(strategy_gen)
+    )
     return Game(
         1,
-        CommonLevelGenerator(
-            60,
-            40,
-            (3, 3),
-            (2, 2),
-            (1, 2),
-            MonsterParamsGenerator([ActorParams(10, 1, 3, 2)]),
-            MonsterStrategyGenerator([SimpleMonsterStrategy()], {"simple": 10}),
-        ),
+        level_gen,
         game_map,
         [enemy, boss],
         10,
@@ -120,13 +128,20 @@ def test_round_trip_preserves_shared_objects_and_inventory(game, tmp_path):
 def test_save_file_restores_level_progress_and_boss_generator(game, tmp_path):
     generator = game.get_level_generator()
     assert isinstance(generator, CommonLevelGenerator)
-    generator.boss_generator = BossLevelGenerator(
-        60,
-        40,
-        3,
-        MonsterParamsGenerator([ActorParams(30, 2, 6, 1)]),
-        MonsterStrategyGenerator([SimpleMonsterStrategy()], {"simple": 25}),
-        MonsterAttackGenerator([CircleAttack(1, 5)]),
+    params_gen = MonsterParamsGenerator().withParamsPool([ActorParams(30, 2, 6, 1)])
+    strategy_gen = (
+        MonsterStrategyGenerator()
+        .withStrategiesPool([SimpleMonsterStrategy()])
+        .withExpByStrategy({"simple": 25})
+    )
+    attack_gen = MonsterAttackGenerator().withAttackPool([CircleAttack(1, 5)])
+    generator.boss_generator = (
+        BossLevelGenerator()
+        .withMapSize(60, 40)
+        .withHallwayWidth(3)
+        .withParametersGenerator(params_gen)
+        .withStrategyGenerator(strategy_gen)
+        .withAttackGenerator(attack_gen)
     )
     generator.level_in_section = 4
     path = tmp_path / "save.json"
@@ -142,7 +157,12 @@ def test_save_file_restores_level_progress_and_boss_generator(game, tmp_path):
     assert not loaded.legacy_progress
     assert isinstance(loaded.boss_generator, BossLevelGenerator)
     hero = Hero(ActorParams(20, 1, 5, 1), Position(0, 0), [], Queue(), 0, 100, 1.5)
-    assert loaded.generate_level(1, hero, MagicMock(spec=IModelSubscriber))[2]
+    assert (
+        loaded.withSectionNumber(1)
+        .withHero(hero)
+        .withConsole(MagicMock(spec=IModelSubscriber))
+        .build()[2]
+    )
 
 
 @pytest.mark.parametrize("probability", [0, 0.6])
@@ -406,14 +426,35 @@ def test_failed_replace_preserves_previous_save(game, tmp_path):
 
 @pytest.fixture(params=["common", "boss"])
 def level_generator(request):
-    params = MonsterParamsGenerator([ActorParams(5, 1, 2, 3), ActorParams(8, 2, 4, 1)])
-    strategy = MonsterStrategyGenerator([SimpleMonsterStrategy()], {"simple": 10})
+    params = MonsterParamsGenerator().withParamsPool(
+        [ActorParams(5, 1, 2, 3), ActorParams(8, 2, 4, 1)]
+    )
+    strategy = (
+        MonsterStrategyGenerator()
+        .withStrategiesPool([SimpleMonsterStrategy()])
+        .withExpByStrategy({"simple": 10})
+    )
     if request.param == "common":
-        return CommonLevelGenerator(60, 40, (3, 3), (2, 2), (2, 2), params, strategy)
-    attacks = MonsterAttackGenerator(
+        return (
+            CommonLevelGenerator()
+            .withMapSize(60, 40)
+            .withHallwayWidthRange((3, 3))
+            .withCornerSizeRange((2, 2))
+            .withEnemiesRange((2, 2))
+            .withParametersGenerator(params)
+            .withStrategyGenerator(strategy)
+        )
+    attacks = MonsterAttackGenerator().withAttackPool(
         [CircleAttack(1, 5), StraightAttack(3, Direction.LEFT, 2), WaveAttack([4, 2])]
     )
-    return BossLevelGenerator(11, 9, 3, params, strategy, attacks)
+    return (
+        BossLevelGenerator()
+        .withMapSize(11, 9)
+        .withHallwayWidth(3)
+        .withParametersGenerator(params)
+        .withStrategyGenerator(strategy)
+        .withAttackGenerator(attacks)
+    )
 
 
 def _create_game(generator):
@@ -446,7 +487,9 @@ def _generate_level(generator):
         patch("random.randint", side_effect=[3, 2, 2, 15, 6, 10, 1, 2, 1, 3]),
         patch("random.choice", side_effect=lambda pool: pool[0]),
     ):
-        game_map, enemies, is_section_end = generator.generate_level(2, hero, console)
+        game_map, enemies, is_section_end = (
+            generator.withSectionNumber(2).withHero(hero).withConsole(console).build()
+        )
     return (
         [cell.is_wall() for cell in game_map.get_cells()],
         [(enemy.get_position(), enemy.get_params().health, type(enemy)) for enemy in enemies],
@@ -467,21 +510,35 @@ def test_save_restores_generator_and_its_future_level(level_generator, tmp_path)
     assert type(restored_generator) is type(level_generator)
     assert restored_generator is not level_generator
     assert isinstance(restored_generator, (CommonLevelGenerator, BossLevelGenerator))
+    params_gen = cast(MonsterParamsGenerator, restored_generator.params_gen)
+    strategy_gen = cast(MonsterStrategyGenerator, restored_generator.strategy_gen)
+    assert params_gen.params_pool is not None
+    assert strategy_gen.strategies_pool is not None
     assert [
         (params.health, params.defence, params.attack, params.speed)
-        for params in restored_generator.params_gen.params_pool
+        for params in params_gen.params_pool
     ] == [(5, 1, 2, 3), (8, 2, 4, 1)]
-    assert len(restored_generator.strategy_gen.strategies_pool) == 1
-    assert isinstance(restored_generator.strategy_gen.strategies_pool[0], SimpleMonsterStrategy)
+    assert len(strategy_gen.strategies_pool) == 1
+    assert isinstance(strategy_gen.strategies_pool[0], SimpleMonsterStrategy)
     if isinstance(restored_generator, CommonLevelGenerator):
+        assert restored_generator.map_width is not None
+        assert restored_generator.map_height is not None
+        assert restored_generator.hallway_width_range is not None
+        assert restored_generator.corner_size_range is not None
+        assert restored_generator.enemies_range is not None
         assert (restored_generator.map_width, restored_generator.map_height) == (60, 40)
         assert restored_generator.hallway_width_range == (3, 3)
         assert restored_generator.corner_size_range == (2, 2)
         assert restored_generator.enemies_range == (2, 2)
     else:
+        assert restored_generator.map_width is not None
+        assert restored_generator.map_height is not None
+        assert restored_generator.hallway_width is not None
+        assert restored_generator.attack_gen is not None
+        attack_gen = restored_generator.attack_gen
         assert (restored_generator.map_width, restored_generator.map_height) == (11, 9)
         assert restored_generator.hallway_width == 3
-        circle, straight, wave = restored_generator.attack_gen.attack_pool
+        circle, straight, wave = attack_gen.attack_pool
         assert isinstance(circle, CircleAttack)
         assert (circle.get_radius(), circle.get_force()) == (1, 5)
         assert isinstance(straight, StraightAttack)

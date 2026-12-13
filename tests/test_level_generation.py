@@ -52,10 +52,10 @@ def make_hero(position=(5, 5)):
     ],
 )
 def test_monster_params_generator_scales_selected_params(section_number, base, expected):
-    generator = MonsterParamsGenerator([base])
+    generator = MonsterParamsGenerator().withParamsPool([base])
 
     with patch("generation.monster_params_generator.random.choice", return_value=base):
-        params = generator.generate_monster_params(section_number)
+        params = generator.withSectionNumber(section_number).build()
 
     assert (params.health, params.defence, params.attack, params.speed) == expected
     assert (base.health, base.defence, base.attack, base.speed) == (10, 2, 3, 4)
@@ -64,10 +64,10 @@ def test_monster_params_generator_scales_selected_params(section_number, base, e
 def test_monster_params_generator_chooses_from_pool():
     first = ActorParams(10, 1, 1, 1)
     second = ActorParams(20, 2, 2, 2)
-    generator = MonsterParamsGenerator([first, second])
+    generator = MonsterParamsGenerator().withParamsPool([first, second])
 
     with patch("generation.monster_params_generator.random.choice", return_value=second) as choice:
-        params = generator.generate_monster_params(2)
+        params = generator.withSectionNumber(2).build()
 
     choice.assert_called_once_with([first, second])
     assert (params.health, params.defence, params.attack, params.speed) == (40, 4, 4, 2)
@@ -77,12 +77,16 @@ def test_monster_strategy_generator_returns_selected_strategy():
     strategies = [MagicMock(spec=IMonsterStrategy), MagicMock(spec=IMonsterStrategy)]
     strategies[0].get_name.return_value = "strategy1"
     strategies[1].get_name.return_value = "strategy2"
-    generator = MonsterStrategyGenerator(list(strategies), {"strategy1": 5, "strategy2": 10})
+    generator = (
+        MonsterStrategyGenerator()
+        .withStrategiesPool(list(strategies))
+        .withExpByStrategy({"strategy1": 5, "strategy2": 10})
+    )
 
     with patch(
         "generation.monster_strategy_generator.random.choice", return_value=strategies[1]
     ) as choice:
-        strategy, exp = generator.generate_monster_strategy()
+        strategy, exp = generator.build()
 
     choice.assert_called_once_with(strategies)
     assert strategy is strategies[1]
@@ -91,12 +95,12 @@ def test_monster_strategy_generator_returns_selected_strategy():
 
 def test_monster_attack_generator_returns_selected_attack():
     attacks = [MagicMock(spec=IAreaAttack), MagicMock(spec=IAreaAttack)]
-    generator = MonsterAttackGenerator(list(attacks))
+    generator = MonsterAttackGenerator().withAttackPool(list(attacks))
 
     with patch(
         "generation.monster_attack_generator.random.choice", return_value=attacks[0]
     ) as choice:
-        attack = generator.generate_monster_attack()
+        attack = generator.build()
 
     choice.assert_called_once_with(attacks)
     assert attack is attacks[0]
@@ -108,24 +112,28 @@ def test_common_level_generator_builds_map_places_hero_and_spawns_enemies():
     params = ActorParams(5, 1, 2, 3)
     strategy = MagicMock(spec=IMonsterStrategy)
     params_gen = MagicMock(spec=MonsterParamsGenerator)
-    params_gen.generate_monster_params.return_value = params
+    params_gen.withSectionNumber.return_value = params_gen
+    params_gen.withStrategyName.return_value = params_gen
+    params_gen.build.return_value = params
     strategy_gen = MagicMock(spec=MonsterStrategyGenerator)
-    strategy_gen.generate_monster_strategy.return_value = (strategy, 10)
-    generator = CommonLevelGenerator(
-        width=60,
-        height=40,
-        hallway_width_range=(3, 3),
-        corner_size_range=(2, 2),
-        enemies_range=(2, 2),
-        params_gen=params_gen,
-        strategy_gen=strategy_gen,
+    strategy_gen.build.return_value = (strategy, 10)
+    generator = (
+        CommonLevelGenerator()
+        .withMapSize(60, 40)
+        .withHallwayWidthRange((3, 3))
+        .withCornerSizeRange((2, 2))
+        .withEnemiesRange((2, 2))
+        .withParametersGenerator(params_gen)
+        .withStrategyGenerator(strategy_gen)
     )
 
     with patch(
         "generation.common_level_generator.random.randint",
         side_effect=[3, 2, 2, 15, 6, 10, 1, 12, 1, 13],
     ):
-        game_map, enemies, section_finished = generator.generate_level(4, hero, console)
+        game_map, enemies, section_finished = (
+            generator.withSectionNumber(4).withHero(hero).withConsole(console).build()
+        )
 
     assert isinstance(generator, ILevelGenerator)
     assert isinstance(game_map, Map)
@@ -137,11 +145,13 @@ def test_common_level_generator_builds_map_places_hero_and_spawns_enemies():
         hero.set_position.call_args.args[0].get_x(),
         hero.set_position.call_args.args[0].get_y(),
     ) == (0, 0)
-    assert params_gen.generate_monster_params.call_args_list == [
-        call(4, strategy.get_name()),
-        call(4, strategy.get_name()),
+    assert params_gen.build.call_args_list == [call(), call()]
+    assert params_gen.withSectionNumber.call_args_list == [call(4), call(4)]
+    assert params_gen.withStrategyName.call_args_list == [
+        call(strategy.get_name()),
+        call(strategy.get_name()),
     ]
-    assert strategy_gen.generate_monster_strategy.call_count == 2
+    assert strategy_gen.build.call_count == 2
     assert {enemy.get_params() for enemy in enemies} == {params}
     assert {enemy.get_strategy() for enemy in enemies} == {strategy}
     actual_positions = [e.get_position() for e in enemies]
@@ -163,21 +173,24 @@ def test_boss_level_generator_builds_map_places_hero_and_spawns_boss():
     strategy = MagicMock(spec=IMonsterStrategy)
     attack = MagicMock(spec=IAreaAttack)
     params_gen = MagicMock(spec=MonsterParamsGenerator)
-    params_gen.generate_monster_params.return_value = params
+    params_gen.withSectionNumber.return_value = params_gen
+    params_gen.build.return_value = params
     strategy_gen = MagicMock(spec=MonsterStrategyGenerator)
-    strategy_gen.generate_monster_strategy.return_value = (strategy, 25)
+    strategy_gen.build.return_value = (strategy, 25)
     attack_gen = MagicMock(spec=MonsterAttackGenerator)
-    attack_gen.generate_monster_attack.return_value = attack
-    generator = BossLevelGenerator(
-        width=11,
-        height=9,
-        hallway_width=3,
-        params_gen=params_gen,
-        strategy_gen=strategy_gen,
-        attack_gen=attack_gen,
+    attack_gen.build.return_value = attack
+    generator = (
+        BossLevelGenerator()
+        .withMapSize(11, 9)
+        .withHallwayWidth(3)
+        .withParametersGenerator(params_gen)
+        .withStrategyGenerator(strategy_gen)
+        .withAttackGenerator(attack_gen)
     )
 
-    game_map, enemies, section_finished = generator.generate_level(2, hero, console)
+    game_map, enemies, section_finished = (
+        generator.withSectionNumber(2).withHero(hero).withConsole(console).build()
+    )
 
     assert isinstance(generator, ILevelGenerator)
     assert isinstance(game_map, Map)
@@ -199,24 +212,43 @@ def test_boss_level_generator_builds_map_places_hero_and_spawns_boss():
         hero.set_position.call_args.args[0].get_x(),
         hero.set_position.call_args.args[0].get_y(),
     ) == (5, 0)
-    params_gen.generate_monster_params.assert_called_once_with(2)
-    strategy_gen.generate_monster_strategy.assert_called_once_with()
-    attack_gen.generate_monster_attack.assert_called_once_with()
+    params_gen.build.assert_called_once_with()
+    params_gen.withSectionNumber.assert_called_once_with(2)
+    strategy_gen.build.assert_called_once_with()
+    attack_gen.build.assert_called_once_with()
 
 
 def test_generator_restores_progress_before_boss():
-    params_gen = MonsterParamsGenerator([ActorParams(10, 0, 3, 1)])
-    strategy_gen = MonsterStrategyGenerator([SimpleMonsterStrategy()], {"simple": 10})
-    boss = BossLevelGenerator(
-        60, 40, 3, params_gen, strategy_gen, MonsterAttackGenerator([CircleAttack(1, 5)])
+    params_gen = MonsterParamsGenerator().withParamsPool([ActorParams(10, 0, 3, 1)])
+    strategy_gen = (
+        MonsterStrategyGenerator()
+        .withStrategiesPool([SimpleMonsterStrategy()])
+        .withExpByStrategy({"simple": 10})
     )
-    generator = CommonLevelGenerator(60, 40, (3, 3), (2, 2), (1, 1), params_gen, strategy_gen)
-    generator.boss_generator = boss
+    attack_gen = MonsterAttackGenerator().withAttackPool([CircleAttack(1, 5)])
+    boss = (
+        BossLevelGenerator()
+        .withMapSize(60, 40)
+        .withHallwayWidth(3)
+        .withParametersGenerator(params_gen)
+        .withStrategyGenerator(strategy_gen)
+        .withAttackGenerator(attack_gen)
+    )
+    generator = (
+        CommonLevelGenerator()
+        .withMapSize(60, 40)
+        .withHallwayWidthRange((3, 3))
+        .withCornerSizeRange((2, 2))
+        .withEnemiesRange((1, 1))
+        .withParametersGenerator(params_gen)
+        .withStrategyGenerator(strategy_gen)
+        .withBossLevelGenerator(boss)
+    )
     hero = make_hero()
     console = MagicMock(spec=IModelSubscriber)
 
     for _ in range(4):
-        assert not generator.generate_level(0, hero, console)[2]
+        assert not generator.withSectionNumber(0).withHero(hero).withConsole(console).build()[2]
     restored = RandomLevelGeneratorLoader.load_from(RandomLevelGeneratorLoader.save_to(generator))
-    assert restored.generate_level(0, hero, console)[2]
-    assert not restored.generate_level(1, hero, console)[2]
+    assert restored.withSectionNumber(0).withHero(hero).withConsole(console).build()[2]
+    assert not restored.withSectionNumber(1).withHero(hero).withConsole(console).build()[2]
