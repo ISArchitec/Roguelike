@@ -17,12 +17,14 @@ class Monster(IEnemy):
         map: IMap,
         strategy: IMonsterStrategy,
         exp: int,
+        name: str | None = None,
     ):
         self._params = params
         self._position = position
         self._map = map
         self._strategy = strategy
         self._exp = exp
+        self._name = name
 
     def clone(self) -> IEnemy:
         """Copy the monster's state while keeping its current map."""
@@ -32,7 +34,11 @@ class Monster(IEnemy):
             self._map,
             deepcopy(self._strategy),
             self._exp,
+            self._name,
         )
+
+    def get_name(self) -> str | None:
+        return self._name
 
     def get_position(self):
         """Return the monster's current position."""

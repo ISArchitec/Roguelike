@@ -259,7 +259,8 @@ def test_generated_monster_is_visible_on_map(configured_game, tmp_path):
     ):
         console.run()
 
-    assert "|m|" in output.getvalue()
+    assert any(f"|{symbol}|" in output.getvalue() for symbol in "SROHDP")
+    assert "Враги:" in output.getvalue()
 
 
 def test_invalid_move_and_missing_card_are_reported(configured_game, tmp_path):

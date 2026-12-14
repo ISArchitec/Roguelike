@@ -170,6 +170,7 @@ class ActorData:
     level_threshold: int | None = None
     multiplier: float | None = None
     copying_probability: float | None = None
+    name: str | None = None
 
 
 @dataclass
@@ -214,6 +215,7 @@ class GeneratorData:
     attacks_pool: list[AttackData] | None = None
     params_by_strategy: dict[str, ParamsData | int] | None = None
     copying_probabilities: list[float | None] | None = None
+    monster_factory: str | None = None
 
 
 @dataclass
@@ -409,6 +411,7 @@ class SaveDataCodec:
                 "level_threshold",
                 "multiplier",
                 "copying_probability",
+                "name",
             }
         )
         SaveDataCodec._fields(data, common, optional)
@@ -421,7 +424,7 @@ class SaveDataCodec:
         else:
             required.add("exp")
         SaveDataCodec._fields(
-            data, required, frozenset({"wrapped", "confusion_turns", "copying_probability"})
+            data, required, frozenset({"wrapped", "confusion_turns", "copying_probability", "name"})
         )
         return ActorData(
             kind,
@@ -443,6 +446,7 @@ class SaveDataCodec:
                 else None
             ),
             multiplier=(SaveDataCodec._float(data["multiplier"]) if "multiplier" in data else None),
+            name=SaveDataCodec._string(data["name"]) if "name" in data else None,
             copying_probability=(
                 SaveDataCodec._float(data["copying_probability"])
                 if "copying_probability" in data
@@ -490,6 +494,7 @@ class SaveDataCodec:
             "boss",
             "params_by_strategy",
             "copying_probabilities",
+            "monster_factory",
         }
         SaveDataCodec._fields(data, common, frozenset(optional))
         kind = LevelGeneratorType(SaveDataCodec._string(data["type"]))
@@ -500,7 +505,9 @@ class SaveDataCodec:
         else:
             required = common | {"hallway_width", "attacks_pool"}
         SaveDataCodec._fields(
-            data, required, frozenset({"params_by_strategy", "copying_probabilities"})
+            data,
+            required,
+            frozenset({"params_by_strategy", "copying_probabilities", "monster_factory"}),
         )
         mapping = data.get("params_by_strategy")
         if mapping is not None and not isinstance(mapping, dict):
@@ -511,6 +518,9 @@ class SaveDataCodec:
             height=SaveDataCodec._integer(data["height"]),
             params_pool=SaveDataCodec._list(data["params_pool"], SaveDataCodec._params),
             strategies_pool=SaveDataCodec._list(data["strategies_pool"], SaveDataCodec._strategy),
+            monster_factory=SaveDataCodec._string(data["monster_factory"])
+            if "monster_factory" in data
+            else None,
             copying_probabilities=SaveDataCodec._list(
                 data["copying_probabilities"],
                 lambda value: None if value is None else SaveDataCodec._float(value),

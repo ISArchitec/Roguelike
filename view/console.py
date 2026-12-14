@@ -5,6 +5,7 @@ import sys
 from datetime import UTC
 from pathlib import Path
 from queue import Empty, Queue
+from random import choice
 from threading import Event, Thread, current_thread, main_thread
 from typing import TextIO
 
@@ -18,6 +19,7 @@ from generation import (
     MonsterParamsGenerator,
     MonsterStrategyGenerator,
 )
+from generation.monster_factory import CouriersMonsterFactory, QueueMonsterFactory
 from hero import Hero, IEvent, OneTimeBonusEvent
 from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
 from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
@@ -254,6 +256,7 @@ class Console(IModelSubscriber):
                 params_gen = params_gen.withParamsByStrategy(params_by_strategy)
             generator = (
                 CommonLevelGenerator()
+                .withMonsterFactory(choice([QueueMonsterFactory(), CouriersMonsterFactory()]))
                 .withMapSize(width, height)
                 .withHallwayWidthRange((2, 2))
                 .withCornerSizeRange((1, 1))
