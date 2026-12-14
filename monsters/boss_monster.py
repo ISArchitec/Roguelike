@@ -16,6 +16,7 @@ class BossMonster(IEnemy):
         strategy: IMonsterStrategy,
         attack: IAreaAttack,
         exp: int,
+        name: str | None = None,
     ):
         self._params = params
         self._position = position
@@ -23,6 +24,7 @@ class BossMonster(IEnemy):
         self._strategy = strategy
         self._attack = attack
         self._exp = exp
+        self._name = name
 
     def clone(self) -> IEnemy:
         """Copy the boss's state while keeping its current map."""
@@ -33,7 +35,11 @@ class BossMonster(IEnemy):
             deepcopy(self._strategy),
             deepcopy(self._attack),
             self._exp,
+            self._name,
         )
+
+    def get_name(self) -> str | None:
+        return self._name
 
     def get_position(self):
         """Return the boss's current position."""

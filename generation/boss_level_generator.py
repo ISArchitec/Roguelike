@@ -1,5 +1,6 @@
 from generation.level_generator_interface import ILevelGenerator
 from generation.monster_attack_generator import MonsterAttackGenerator
+from generation.monster_factory import IMonsterFactory
 from generation.monster_params_generator import MonsterParamsGenerator
 from generation.monster_strategy_generator import MonsterStrategyGenerator
 from hero import Hero
@@ -11,15 +12,16 @@ from positioning import Position
 
 class BossLevelGenerator(ILevelGenerator):
     def __init__(self) -> None:
-        self.map_width: int | None = None
-        self.map_height: int | None = None
-        self.hallway_width: int | None = None
-        self.params_gen: MonsterParamsGenerator | None = None
-        self.strategy_gen: MonsterStrategyGenerator | None = None
-        self.attack_gen: MonsterAttackGenerator | None = None
-        self.section_number: int | None = None
-        self.hero: Hero | None = None
-        self.console: IModelSubscriber | None = None
+        self.monster_factory: IMonsterFactory | None = None
+        self.map_width: int
+        self.map_height: int
+        self.hallway_width: int
+        self.params_gen: MonsterParamsGenerator
+        self.strategy_gen: MonsterStrategyGenerator
+        self.attack_gen: MonsterAttackGenerator
+        self.section_number: int
+        self.hero: Hero
+        self.console: IModelSubscriber
 
     def withMapSize(self, width: int, height: int) -> "BossLevelGenerator":
         self.map_width = width
@@ -56,15 +58,6 @@ class BossLevelGenerator(ILevelGenerator):
 
     def build(self) -> tuple[Map, list[IEnemy], bool]:
         """Create a hallway level with the hero and a boss that ends the section."""
-        assert self.map_width is not None
-        assert self.map_height is not None
-        assert self.hallway_width is not None
-        assert self.params_gen is not None
-        assert self.strategy_gen is not None
-        assert self.attack_gen is not None
-        assert self.section_number is not None
-        assert self.hero is not None
-        assert self.console is not None
         # For now there will be only one type of map.
         # In the future, there can be randomly generated type of map
         # Simple hallway from top to bottom
@@ -79,17 +72,27 @@ class BossLevelGenerator(ILevelGenerator):
         self.hero.set_position(Position(self.map_width // 2, 0))
         map_builder.add_hero(self.hero)
         map = map_builder.to_map(self.console)
-        strategy, exp = self.strategy_gen.build()
-        enemies = [
-            BossMonster(
+        position = Position(self.map_width // 2, self.map_height - 1)
+        if self.monster_factory is not None:
+            boss = self.monster_factory.create_boss(
+                position,
+                map,
+                self.section_number,
+                self.params_gen,
+                self.strategy_gen,
+                self.attack_gen,
+            )
+        else:
+            strategy, exp = self.strategy_gen.build()
+            boss = BossMonster(
                 self.params_gen.withSectionNumber(self.section_number).build(),
-                Position(self.map_width // 2, self.map_height - 1),
+                position,
                 map,
                 strategy,
                 self.attack_gen.build(),
                 exp,
             )
-        ]
+        enemies = [boss]
         if not map.add_object(enemies[0]):
             raise ValueError("Cannot place boss on the map")
         # I love pyright so i have to copy list for it to be correct type

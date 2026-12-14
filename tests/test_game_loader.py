@@ -250,13 +250,13 @@ def test_enemies_are_constructed_with_restored_map(game):
     boss_init = BossMonster.__init__
     maps = []
 
-    def init_monster(self, params, position, game_map, strategy, exp):
+    def init_monster(self, params, position, game_map, strategy, exp, name=None):
         maps.append(game_map)
-        monster_init(self, params, position, game_map, strategy, exp)
+        monster_init(self, params, position, game_map, strategy, exp, name)
 
-    def init_boss(self, params, position, game_map, strategy, attack, exp):
+    def init_boss(self, params, position, game_map, strategy, attack, exp, name=None):
         maps.append(game_map)
-        boss_init(self, params, position, game_map, strategy, attack, exp)
+        boss_init(self, params, position, game_map, strategy, attack, exp, name)
 
     with (
         patch.object(Monster, "__init__", init_monster),
@@ -550,3 +550,25 @@ def test_save_restores_generator_and_its_future_level(level_generator, tmp_path)
         assert isinstance(wave, WaveAttack)
         assert wave.get_forces() == (4, 2)
     assert _generate_level(restored_generator) == _generate_level(level_generator)
+
+
+def test_named_enemies_and_factory_survive_file_round_trip(game, tmp_path):
+    from generation.monster_factory import CouriersMonsterFactory
+
+    game.get_level_generator().withMonsterFactory(CouriersMonsterFactory())
+    enemy, boss = game.get_actors()[1:]
+    enemy._name = "Представитель по доверенности"
+    boss._name = "Главный ходок"
+    path = tmp_path / "family.json"
+    GameLoader.save_to_file(game, path)
+    data = SaveDataCodec.file_from_dict(json.loads(path.read_text(encoding="utf-8"))).snapshot
+    restored = _load(data, game)
+    generator = restored.get_level_generator()
+    assert isinstance(generator, CommonLevelGenerator)
+    assert generator.monster_factory is not None
+    assert generator.monster_factory.name == "couriers"
+    restored_enemy, restored_boss = restored.get_actors()[1:]
+    assert isinstance(restored_enemy, Monster)
+    assert isinstance(restored_boss, BossMonster)
+    assert restored_enemy.get_name() == "Представитель по доверенности"
+    assert restored_boss.get_name() == "Главный ходок"

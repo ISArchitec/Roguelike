@@ -219,6 +219,8 @@ def test_boss_level_generator_builds_map_places_hero_and_spawns_boss():
 
 
 def test_generator_restores_progress_before_boss():
+    from generation.monster_factory import QueueMonsterFactory
+
     params_gen = MonsterParamsGenerator().withParamsPool([ActorParams(10, 0, 3, 1)])
     strategy_gen = (
         MonsterStrategyGenerator()
@@ -236,6 +238,7 @@ def test_generator_restores_progress_before_boss():
     )
     generator = (
         CommonLevelGenerator()
+        .withMonsterFactory(QueueMonsterFactory())
         .withMapSize(60, 40)
         .withHallwayWidthRange((3, 3))
         .withCornerSizeRange((2, 2))
@@ -250,5 +253,126 @@ def test_generator_restores_progress_before_boss():
     for _ in range(4):
         assert not generator.withSectionNumber(0).withHero(hero).withConsole(console).build()[2]
     restored = RandomLevelGeneratorLoader.load_from(RandomLevelGeneratorLoader.save_to(generator))
-    assert restored.withSectionNumber(0).withHero(hero).withConsole(console).build()[2]
+    _, enemies, section_end = (
+        restored.withSectionNumber(0).withHero(hero).withConsole(console).build()
+    )
+    assert section_end
+    assert isinstance(enemies[0], BossMonster)
+    assert enemies[0].get_name() == "Староста очереди"
     assert not restored.withSectionNumber(1).withHero(hero).withConsole(console).build()[2]
+
+
+@pytest.mark.parametrize(
+    "factory_type, expected",
+    [
+        (
+            "queue",
+            {
+                "Спорщик": "simple",
+                "Растерянный посетитель": "passive",
+                "Осторожный заявитель": "cowardly",
+            },
+        ),
+        (
+            "couriers",
+            {
+                "Настойчивый ходок": "simple",
+                "Представитель по доверенности": "copying",
+                "Опытный посредник": "cowardly",
+            },
+        ),
+    ],
+)
+def test_factories_create_named_monsters_with_matching_strategies(factory_type, expected):
+    from generation.monster_factory import monster_factory_from_name
+    from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
+    from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
+    from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
+    from positioning import IMap
+
+    factory = monster_factory_from_name(factory_type)
+    strategies = [
+        SimpleMonsterStrategy(),
+        PassiveMonsterStrategy(),
+        CowardlyMonsterStrategy(),
+        CopyingMonsterStrategy(0.7),
+    ]
+    strategy_gen = (
+        MonsterStrategyGenerator()
+        .withStrategiesPool(strategies)
+        .withExpByStrategy({s.get_name(): 9 for s in strategies})
+    )
+    params_gen = MonsterParamsGenerator().withParamsPool([ActorParams(10, 1, 3, 1)])
+    for index, (name, strategy) in enumerate(expected.items()):
+        with patch(
+            "generation.monster_factory.choice",
+            side_effect=lambda values, selected=index: values[selected],
+        ):
+            enemy = factory.create_monster(
+                Position(1, 1), MagicMock(spec=IMap), 1, params_gen, strategy_gen
+            )
+        assert enemy.get_name() == name
+        assert enemy.get_strategy().get_name() == strategy
+        assert enemy.get_exp() == 9
+        clone = enemy.clone()
+        assert isinstance(clone, Monster)
+        assert clone.get_name() == name
+
+
+def test_factory_rejects_empty_matching_strategy_pool():
+    from generation.monster_factory import CouriersMonsterFactory
+    from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
+
+    strategy_gen = (
+        MonsterStrategyGenerator()
+        .withStrategiesPool([PassiveMonsterStrategy()])
+        .withExpByStrategy({})
+    )
+    with pytest.raises(ValueError, match="No strategies"):
+        CouriersMonsterFactory().create_monster(
+            Position(0, 0), MagicMock(), 1, MonsterParamsGenerator(), strategy_gen
+        )
+
+
+def test_families_apply_distinct_stats_to_the_same_strategy():
+    from generation.monster_factory import CouriersMonsterFactory, QueueMonsterFactory
+    from positioning import IMap
+
+    params_gen = MonsterParamsGenerator().withParamsPool([ActorParams(10, 1, 3, 1)])
+    strategy_gen = (
+        MonsterStrategyGenerator()
+        .withStrategiesPool([SimpleMonsterStrategy()])
+        .withExpByStrategy({"simple": 10})
+    )
+    game_map = MagicMock(spec=IMap)
+    queue_enemy = QueueMonsterFactory().create_monster(
+        Position(1, 1), game_map, 1, params_gen, strategy_gen
+    )
+    courier_enemy = CouriersMonsterFactory().create_monster(
+        Position(1, 1), game_map, 1, params_gen, strategy_gen
+    )
+    assert queue_enemy.get_strategy().get_name() == courier_enemy.get_strategy().get_name()
+    assert (queue_enemy.get_params().health, queue_enemy.get_params().attack) == (10, 3)
+    assert (courier_enemy.get_params().health, courier_enemy.get_params().attack) == (12, 4)
+
+
+@pytest.mark.parametrize(
+    "factory_type, expected", [("queue", "Староста очереди"), ("couriers", "Главный ходок")]
+)
+def test_factory_creates_matching_boss(factory_type, expected):
+    from generation.monster_factory import monster_factory_from_name
+
+    factory = monster_factory_from_name(factory_type)
+    params_gen = MonsterParamsGenerator().withParamsPool([ActorParams(20, 2, 5, 1)])
+    strategy_gen = (
+        MonsterStrategyGenerator()
+        .withStrategiesPool([SimpleMonsterStrategy()])
+        .withExpByStrategy({"simple": 100})
+    )
+    attack_gen = MonsterAttackGenerator().withAttackPool([CircleAttack(1, 5)])
+    boss = factory.create_boss(Position(1, 1), MagicMock(), 1, params_gen, strategy_gen, attack_gen)
+    assert boss.get_name() == expected
+    clone = boss.clone()
+    assert isinstance(clone, BossMonster)
+    assert clone.get_name() == expected
+    assert boss.get_exp() == 100

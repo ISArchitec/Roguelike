@@ -2,37 +2,60 @@
 skinparam classAttributeIconSize 0
 skinparam shadowing false
 skinparam linetype polyline
-skinparam nodesep 150
-skinparam ranksep 150
+skinparam nodesep 60
+skinparam ranksep 60
 
 title Диаграмма классов
 
 package generation {
 interface ILevelGenerator {
-    + generate_level(section_number: Int, hero: Hero, console: IModelSubscriber): (Map, List<IEnemy>, Bool)
+    + build(): (Map, List<IEnemy>, Bool)
 }
 class CommonLevelGenerator {
     + level_in_section: Int
     + boss_generator: Optional<BossLevelGenerator>
-    + generate_level(section_number: Int, hero: Hero, console: IModelSubscriber): (Map, List<IEnemy>, Bool)
+    + monster_factory: Optional<IMonsterFactory>
+    + withMonsterFactory(factory: IMonsterFactory): CommonLevelGenerator
+    + build(): (Map, List<IEnemy>, Bool)
 }
 class BossLevelGenerator {
-    + generate_level(section_number: Int, hero: Hero, console: IModelSubscriber): (Map, List<IEnemy>, Bool)
+    + monster_factory: Optional<IMonsterFactory>
+    + build(): (Map, List<IEnemy>, Bool)
 }
+interface IMonsterFactory {
+    + name: String
+    + create_monster(position, map, section, params_gen, strategy_gen): Monster
+    + create_boss(position, map, section, params_gen, strategy_gen, attack_gen): BossMonster
+}
+abstract class BaseMonsterFactory {
+    + create_monster(...): Monster
+    + create_boss(...): BossMonster
+    + {abstract} adjust_params(params: ActorParams, strategy: String): ActorParams
+}
+class QueueMonsterFactory
+class CouriersMonsterFactory
 class MonsterParamsGenerator {
-    + generate_monster_params(section_number: Int, strategy_name: Optional<String>): ActorParams
+    + build(): ActorParams
 }
 class MonsterStrategyGenerator {
     + strategies_pool: List<IMonsterStrategy>
     - exp_by_strategy: Map<String, Int>
-    + generate_monster_strategy(): (IMonsterStrategy, Int)
+    + build(): (IMonsterStrategy, Int)
 }
 class MonsterAttackGenerator {
-    + generate_monster_attack(): IAreaAttack
+    + build(): IAreaAttack
 }
 CommonLevelGenerator ..|> ILevelGenerator
 BossLevelGenerator ..|> ILevelGenerator
+BaseMonsterFactory ..|> IMonsterFactory
+QueueMonsterFactory --|> BaseMonsterFactory
+CouriersMonsterFactory --|> BaseMonsterFactory
 CommonLevelGenerator --> BossLevelGenerator : пятый уровень секции
+CommonLevelGenerator --> IMonsterFactory
+BossLevelGenerator --> IMonsterFactory
+BaseMonsterFactory ..> MonsterParamsGenerator
+BaseMonsterFactory ..> MonsterStrategyGenerator
+BaseMonsterFactory ..> MonsterAttackGenerator
 CommonLevelGenerator --> MonsterParamsGenerator
 CommonLevelGenerator --> MonsterStrategyGenerator
 BossLevelGenerator --> MonsterParamsGenerator
@@ -262,13 +285,15 @@ class MonsterAction {
     + is_copying(): Bool
 }
 class Monster {
-    + constructor(params: ActorParams, position: Position, map: IMap, strategy: IMonsterStrategy, exp: Int)
+    + constructor(params, position, map, strategy, exp, name: Optional<String>)
+    + get_name(): Optional<String>
     + step()
     + set_map(map: IMap)
     + get_exp(): Int
 }
 class BossMonster {
-    + constructor(params: ActorParams, position: Position, map: IMap, strategy: IMonsterStrategy, attack: IAreaAttack, exp: Int)
+    + constructor(params, position, map, strategy, attack, exp, name: Optional<String>)
+    + get_name(): Optional<String>
     + step()
     + set_map(map: IMap)
     + get_exp(): Int
@@ -292,6 +317,8 @@ BossMonster --> MonsterStrategyInterface
 BossMonster --> IAreaAttack
 Monster --> IMap
 BossMonster --> IMap
+generation.BaseMonsterFactory ..> Monster
+generation.BaseMonsterFactory ..> BossMonster
 MonsterStrategyInterface --> MonsterAction : возвращает действия
 }
 package monster_strategies {
@@ -397,6 +424,7 @@ class Console {
 }
 Console ..|> IModelSubscriber
 Console --> Game
+Console --> IMonsterFactory
 Console --> GlobalConfig : получает p для стратегии
 Console --> IEvent : ввод команд
 }
@@ -419,6 +447,7 @@ class SaveDataCodec
 GameLoader --> IActorLoader
 GameLoader --> MapLoader
 GameLoader --> RandomLevelGeneratorLoader
+RandomLevelGeneratorLoader ..> IMonsterFactory
 GameLoader --> SaveDataCodec
 MapLoader --> CellLoader
 CellLoader --> ICellObjectLoader

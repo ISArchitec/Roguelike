@@ -62,6 +62,7 @@ class IActorLoader:
                 wrapped,
                 actor.get_exp(),
                 strategy=strategy_type,
+                name=actor.get_name(),
                 copying_probability=copying_probability,
                 attack=AttackData.from_attack(actor.get_attack()),
             )
@@ -72,6 +73,7 @@ class IActorLoader:
             wrapped,
             actor.get_exp(),
             strategy=strategy_type,
+            name=actor.get_name(),
             copying_probability=copying_probability,
             confusion_turns=confusion_turns,
         )
@@ -96,6 +98,7 @@ class IActorLoader:
             if (
                 data.inventory is None
                 or data.strategy is not None
+                or data.name is not None
                 or data.copying_probability is not None
                 or data.attack is not None
                 or data.wrapped
@@ -117,13 +120,12 @@ class IActorLoader:
             data.strategy, data.copying_probability
         )
         if data.type is ActorType.MONSTER and data.attack is None:
-            return IActorLoader._wrap(
-                Monster(params, position, game_map, strategy, exp),
-                data.wrapped,
-                data.confusion_turns,
-            )
+            monster = Monster(params, position, game_map, strategy, exp, data.name)
+            return IActorLoader._wrap(monster, data.wrapped, data.confusion_turns)
         if data.type is ActorType.BOSS and data.attack is not None:
-            return BossMonster(params, position, game_map, strategy, data.attack.to_attack(), exp)
+            return BossMonster(
+                params, position, game_map, strategy, data.attack.to_attack(), exp, data.name
+            )
         raise ValueError("Invalid actor type or attack")
 
     @staticmethod

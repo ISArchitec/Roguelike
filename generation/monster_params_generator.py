@@ -5,9 +5,9 @@ from game import ActorParams
 
 class MonsterParamsGenerator:
     def __init__(self) -> None:
-        self.params_pool: list[ActorParams] | None = None
+        self.params_pool: list[ActorParams]
         self.params_by_strategy: dict[str, ActorParams] | None = None
-        self.section_number: int | None = None
+        self.section_number: int
         self.strategy_name: str | None = None
 
     def withParamsPool(self, params_pool: list[ActorParams]) -> "MonsterParamsGenerator":
@@ -30,14 +30,11 @@ class MonsterParamsGenerator:
 
     def build(self) -> ActorParams:
         """Select parameters for the strategy and scale them for the section."""
-        assert self.section_number is not None
         if self.params_by_strategy is None:
-            assert self.params_pool is not None
             params = random.choice(self.params_pool)
         else:
             if self.strategy_name is None:
                 raise ValueError("A strategy name is required to select monster parameters")
-            assert self.strategy_name is not None
             params = self.params_by_strategy[self.strategy_name]
         multiplier = max(1, self.section_number)
         return ActorParams(

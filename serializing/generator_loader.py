@@ -8,6 +8,7 @@ from generation import (
     MonsterParamsGenerator,
     MonsterStrategyGenerator,
 )
+from generation.monster_factory import monster_factory_from_name
 from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
 from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
 from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
@@ -41,12 +42,8 @@ class RandomLevelGeneratorLoader:
             raise ValueError(f"Unsupported level generator: {type(generator).__name__}")
         generator = cast(CommonLevelGenerator | BossLevelGenerator, generator)
 
-        assert generator.map_width is not None
-        assert generator.map_height is not None
-        params_gen = cast(MonsterParamsGenerator, generator.params_gen)
-        strategy_gen = cast(MonsterStrategyGenerator, generator.strategy_gen)
-        assert params_gen.params_pool is not None
-        assert strategy_gen.strategies_pool is not None
+        params_gen = generator.params_gen
+        strategy_gen = generator.strategy_gen
         map_width = generator.map_width
         map_height = generator.map_height
         params = [ParamsData.from_params(item) for item in params_gen.params_pool]
@@ -59,14 +56,14 @@ class RandomLevelGeneratorLoader:
         ]
         copying_probabilities = probabilities if any(p is not None for p in probabilities) else None
         if isinstance(generator, CommonLevelGenerator):
-            assert generator.hallway_width_range is not None
-            assert generator.corner_size_range is not None
-            assert generator.enemies_range is not None
             hallway_width_range = generator.hallway_width_range
             corner_size_range = generator.corner_size_range
             enemies_range = generator.enemies_range
             result = GeneratorData(
                 type=LevelGeneratorType.COMMON,
+                monster_factory=generator.monster_factory.name
+                if generator.monster_factory
+                else None,
                 width=map_width,
                 height=map_height,
                 params_pool=params,
@@ -86,12 +83,11 @@ class RandomLevelGeneratorLoader:
                 vars(result)["level_in_section"] = generator.level_in_section
                 vars(result)["boss"] = RandomLevelGeneratorLoader.save_to(generator.boss_generator)
             return result
-        assert generator.hallway_width is not None
-        assert generator.attack_gen is not None
         hallway_width = generator.hallway_width
         attack_gen = generator.attack_gen
         return GeneratorData(
             type=LevelGeneratorType.BOSS,
+            monster_factory=generator.monster_factory.name if generator.monster_factory else None,
             width=map_width,
             height=map_height,
             params_pool=params,
@@ -199,6 +195,8 @@ class RandomLevelGeneratorLoader:
                 .withLevelInSection(level_in_section)
                 .withLegacyProgress(saved_boss is None)
             )
+            if data.monster_factory is not None:
+                generator.withMonsterFactory(monster_factory_from_name(data.monster_factory))
             return generator
         if data.type is LevelGeneratorType.BOSS:
             if (
@@ -217,7 +215,7 @@ class RandomLevelGeneratorLoader:
             boss_attack_gen = MonsterAttackGenerator().withAttackPool(
                 [item.to_attack() for item in data.attacks_pool]
             )
-            return (
+            boss_generator = (
                 BossLevelGenerator()
                 .withMapSize(data.width, data.height)
                 .withHallwayWidth(data.hallway_width)
@@ -225,6 +223,9 @@ class RandomLevelGeneratorLoader:
                 .withStrategyGenerator(boss_strategy_gen)
                 .withAttackGenerator(boss_attack_gen)
             )
+            if data.monster_factory is not None:
+                boss_generator.monster_factory = monster_factory_from_name(data.monster_factory)
+            return boss_generator
         raise ValueError(f"Unsupported level generator: {data.type!r}")
 
     @staticmethod

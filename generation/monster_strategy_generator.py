@@ -5,8 +5,8 @@ from monsters import IMonsterStrategy
 
 class MonsterStrategyGenerator:
     def __init__(self) -> None:
-        self.strategies_pool: list[IMonsterStrategy] | None = None
-        self.exp_by_strategy: dict[str, int] | None = None
+        self.strategies_pool: list[IMonsterStrategy]
+        self.exp_by_strategy: dict[str, int]
 
     def withStrategiesPool(
         self, strategies_pool: list[IMonsterStrategy]
@@ -20,8 +20,6 @@ class MonsterStrategyGenerator:
 
     def build(self) -> tuple[IMonsterStrategy, int]:
         """Choose a monster strategy at random from the pool and return it with its exp value."""
-        assert self.strategies_pool is not None
-        assert self.exp_by_strategy is not None
         strategy = random.choice(self.strategies_pool)
         exp = self.exp_by_strategy.get(strategy.get_name(), 0)
         return strategy, exp

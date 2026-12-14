@@ -2,6 +2,7 @@ import random
 
 from generation.boss_level_generator import BossLevelGenerator
 from generation.level_generator_interface import ILevelGenerator
+from generation.monster_factory import IMonsterFactory
 from generation.monster_params_generator import MonsterParamsGenerator
 from generation.monster_strategy_generator import MonsterStrategyGenerator
 from hero import Hero
@@ -13,19 +14,24 @@ from positioning import Position
 
 class CommonLevelGenerator(ILevelGenerator):
     def __init__(self) -> None:
-        self.map_width: int | None = None
-        self.map_height: int | None = None
-        self.hallway_width_range: tuple[int, int] | None = None
-        self.corner_size_range: tuple[int, int] | None = None
-        self.enemies_range: tuple[int, int] | None = None
-        self.params_gen: MonsterParamsGenerator | None = None
-        self.strategy_gen: MonsterStrategyGenerator | None = None
+        self.monster_factory: IMonsterFactory | None = None
+        self.map_width: int
+        self.map_height: int
+        self.hallway_width_range: tuple[int, int]
+        self.corner_size_range: tuple[int, int]
+        self.enemies_range: tuple[int, int]
+        self.params_gen: MonsterParamsGenerator
+        self.strategy_gen: MonsterStrategyGenerator
         self.boss_generator: BossLevelGenerator | None = None
-        self.section_number: int | None = None
-        self.hero: Hero | None = None
-        self.console: IModelSubscriber | None = None
+        self.section_number: int
+        self.hero: Hero
+        self.console: IModelSubscriber
         self.level_in_section: int = 0
         self.legacy_progress: bool = False
+
+    def withMonsterFactory(self, factory: IMonsterFactory) -> "CommonLevelGenerator":
+        self.monster_factory = factory
+        return self
 
     def withMapSize(self, width: int, height: int) -> "CommonLevelGenerator":
         self.map_width = width
@@ -81,12 +87,9 @@ class CommonLevelGenerator(ILevelGenerator):
     def build(self) -> tuple[Map, list[IEnemy], bool]:
         """Generate the next regular level or the section's boss level."""
         levels_per_section = 5
-        assert self.section_number is not None
-        assert self.hero is not None
-        assert self.console is not None
         if self.boss_generator is not None and self.level_in_section == levels_per_section - 1:
             boss_generator = self.boss_generator
-            assert boss_generator is not None
+            boss_generator.monster_factory = self.monster_factory
             level = (
                 boss_generator.withSectionNumber(self.section_number)
                 .withHero(self.hero)
@@ -95,13 +98,6 @@ class CommonLevelGenerator(ILevelGenerator):
             )
             self.level_in_section = 0
             return level
-        assert self.hallway_width_range is not None
-        assert self.corner_size_range is not None
-        assert self.enemies_range is not None
-        assert self.map_height is not None
-        assert self.map_width is not None
-        assert self.params_gen is not None
-        assert self.strategy_gen is not None
         hallway_width = random.randint(self.hallway_width_range[0], self.hallway_width_range[1])
         corner_size = random.randint(self.corner_size_range[0], self.corner_size_range[1])
         enemies_count = random.randint(self.enemies_range[0], self.enemies_range[1])
@@ -154,19 +150,18 @@ class CommonLevelGenerator(ILevelGenerator):
             while (x, y) in occupied_positions:
                 x = random.randint(0, self.map_width - 1)
                 y = random.randint(corner_y - hallway_width, corner_y - 1)
-            strategy, exp = self.strategy_gen.build()
-            params = (
-                self.params_gen.withSectionNumber(self.section_number)
-                .withStrategyName(strategy.get_name())
-                .build()
-            )
-            enemy = Monster(
-                params,
-                Position(x, y),
-                map,
-                strategy,
-                exp,
-            )
+            if self.monster_factory is not None:
+                enemy = self.monster_factory.create_monster(
+                    Position(x, y), map, self.section_number, self.params_gen, self.strategy_gen
+                )
+            else:
+                strategy, exp = self.strategy_gen.build()
+                params = (
+                    self.params_gen.withSectionNumber(self.section_number)
+                    .withStrategyName(strategy.get_name())
+                    .build()
+                )
+                enemy = Monster(params, Position(x, y), map, strategy, exp)
             if not map.add_object(enemy):
                 raise ValueError("Cannot place enemy on the map")
             enemies.append(enemy)

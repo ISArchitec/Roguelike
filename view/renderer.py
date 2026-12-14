@@ -30,6 +30,16 @@ _MAX_VIEW_WIDTH = 15
 _MAX_VIEW_HEIGHT = 6
 _PANEL_WIDTH = 27
 _WALL_TILES = (("###", "#:#", "###"), ("###", "##:", "###"), ("###", ":##", "###"))
+_ENEMY_SYMBOLS = {
+    "Спорщик": "S",
+    "Растерянный посетитель": "R",
+    "Осторожный заявитель": "O",
+    "Настойчивый ходок": "H",
+    "Представитель по доверенности": "D",
+    "Опытный посредник": "P",
+    "Староста очереди": "B",
+    "Главный ходок": "B",
+}
 _FLOOR_TILES = (("   ", " . ", "   "), ("   ", " , ", "   "), ("   ", "   ", "   "))
 
 
@@ -92,6 +102,7 @@ def render(game: Game, actions_used: int, cooldown: str, messages: list[str], co
     cells = game_map.get_cells()
     config = GlobalConfig.get_instance()
     map_lines: list[str] = []
+    visible_enemies: dict[str, str] = {}
     for y in reversed(range(bottom, bottom + height)):
         rows = ["" for _ in range(_TILE_HEIGHT)]
         for x in range(left, left + width):
@@ -110,6 +121,11 @@ def render(game: Game, actions_used: int, cooldown: str, messages: list[str], co
                     symbol = config.get_object_view(obj)[:1] or "?"
                 except KeyError:
                     symbol = "?"
+                if isinstance(obj, (Monster, BossMonster)):
+                    name = obj.get_name()
+                    if name:
+                        symbol = _ENEMY_SYMBOLS.get(name, symbol)
+                        visible_enemies[symbol] = name
                 sprite, _, color = _sprite(obj, symbol)
                 if confused:
                     color = _ORANGE
@@ -152,6 +168,11 @@ def render(game: Game, actions_used: int, cooldown: str, messages: list[str], co
             lines.extend(textwrap.wrap(paragraph, width=max(1, terminal.columns)))
     elif len(panel) > len(map_lines):
         lines.extend(panel[len(map_lines) :])
+    if visible_enemies:
+        legend = " Враги: " + ", ".join(
+            f"{symbol} — {name}" for symbol, name in visible_enemies.items()
+        )
+        lines.extend(textwrap.wrap(legend, width=max(1, terminal.columns)))
     controls = (
         "card N выбрать удостоверение | C удостоверения | WASD движение | "
         "X спецатака | I предметы | F справки | "
