@@ -1,0 +1,70 @@
+@startuml
+skinparam shadowing false
+skinparam sequenceParticipant roundCorner 0
+skinparam sequenceLifeLineBorderColor black
+skinparam sequenceLifeLineBackgroundColor white
+skinparam sequenceMessageAlign center
+title Генерация уровня
+
+participant Console
+participant GlobalConfig as Config
+participant Game
+participant CommonLevelGenerator as Common
+participant BossLevelGenerator as Boss
+participant MapBuilder as Builder
+participant Hero
+participant Map
+participant IMonsterFactory as Factory
+participant "Генераторы параметров, стратегии и атаки" as Generators
+
+Console -> Config: get_copying_probability()
+Config --> Console: p
+Console -> Generators: создать пул, включая CopyingMonsterStrategy(p)
+Console -> Factory: QueueMonsterFactory(), CouriersMonsterFactory()
+Console -> Common: withMonsterFactory(factory)
+Game -> Common: withSectionNumber(...).withHero(...).withConsole(...).build()
+alt Пятый уровень секции и задан boss_generator
+    Common -> Boss: withSectionNumber(...).withHero(...).withConsole(...).build()
+    Boss -> Builder: MapBuilder(width, height, fill_with_walls=True)
+    Boss -> Builder: fill_rectangle(..., is_wall=False)
+    Boss -> Hero: set_position(стартовая позиция)
+    Boss -> Builder: add_hero(hero)
+    Boss -> Builder: to_map(console)
+    Builder --> Boss: map
+    Boss -> Factory: create_boss(position, map, section, generators)
+    Factory -> Generators: strategy_gen.build()
+    Generators --> Factory: strategy, exp
+    Factory -> Generators: params_gen.withSectionNumber(...).withStrategyName(...).build()
+    Generators --> Factory: params
+    Factory -> Generators: attack_gen.build()
+    Generators --> Factory: attack
+    Factory -> Factory: BossMonster(..., boss_name)
+    Factory --> Boss: boss
+    Boss -> Map: add_object(boss)
+    Boss --> Common: (map, [boss], True)
+    Common -> Common: level_in_section = 0
+else Обычный уровень
+    Common -> Builder: MapBuilder(width, height, fill_with_walls=True)
+    Common -> Builder: fill_rectangle(..., is_wall=False)
+    Common -> Hero: set_position(Position(0, 0))
+    Common -> Builder: add_hero(hero)
+    Common -> Builder: to_map(console)
+    Builder --> Common: map
+    loop Для каждого врага
+        Common -> Factory: create_monster(position, map, section, generators)
+        Factory -> Factory: choice(available)
+        Factory -> Generators: params_gen.withSectionNumber(...).withStrategyName(...).build()
+        Generators --> Factory: params
+        Factory -> Factory: adjust_params(params, strategy)
+        Factory -> Factory: Monster(params, position, map, strategy, exp, name)
+        Factory --> Common: enemy
+        Common -> Map: add_object(enemy)
+    end
+    Common -> Common: level_in_section = (level_in_section + 1) % 5
+end
+Common --> Game: (map, enemies, is_section_end)
+Game -> Hero: set_map(map)
+Game -> Map: set_on_terminate_object(callback)
+Game -> Map: set_on_replace_object(callback)
+Game -> Map: set_on_copy_object(callback)
+@enduml
