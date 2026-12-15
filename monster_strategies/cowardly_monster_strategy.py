@@ -1,8 +1,8 @@
 import random
 
 from game import IAreaAttack
-from monsters import IMonsterStrategy
 from monsters.monster_action import MonsterAction
+from monsters.monster_strategy_interface import IMonsterStrategy
 from positioning import Direction, IMap, Position
 
 
@@ -14,10 +14,18 @@ class CowardlyMonsterStrategy(IMonsterStrategy):
         hero_position: Position,
         special_attack: IAreaAttack | None,
         speed: int,
+        health: int,
     ) -> list[MonsterAction]:
         """Move away from the hero while an accessible cell increases the distance."""
         if random.random() < 0.5:
             return []
+
+        return self.flee(map, monster_position, hero_position, speed)
+
+    def flee(
+        self, map: IMap, monster_position: Position, hero_position: Position, speed: int
+    ) -> list[MonsterAction]:
+        """Attempt to move away from the hero without skipping the turn."""
 
         actions = []
         position = monster_position

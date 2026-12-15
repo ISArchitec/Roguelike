@@ -83,7 +83,12 @@ class Monster(IEnemy):
     def step(self):
         """Perform the monster's strategy actions: move or attack the hero."""
         action_list = self._strategy.action(
-            self._map, self._position, self._map.get_hero_position(), None, self._params.speed
+            self._map,
+            self._position,
+            self._map.get_hero_position(),
+            None,
+            self._params.speed,
+            self._params.health,
         )
         for action in action_list:
             if action.is_moving():

@@ -25,6 +25,7 @@ from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
 from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
 from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
+from monster_strategies.stateful_strategy import StatefulStrategy
 from play_cycle import GlobalConfig, IModelSubscriber
 from play_cycle.game import Game
 from positioning import Direction, ICellObject, Position
@@ -270,6 +271,7 @@ class Console(IModelSubscriber):
                             PassiveMonsterStrategy(),
                             CowardlyMonsterStrategy(),
                             CopyingMonsterStrategy(config.get_copying_probability()),
+                            StatefulStrategy(SimpleMonsterStrategy()),
                         ]
                     )
                     .withExpByStrategy(monster_exp)

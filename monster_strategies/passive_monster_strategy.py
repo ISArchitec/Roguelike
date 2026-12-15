@@ -14,6 +14,7 @@ class PassiveMonsterStrategy(IMonsterStrategy):
         hero_position: Position,
         special_attack: IAreaAttack | None,
         speed: int,
+        health: int,
     ) -> list[MonsterAction]:
         """Stay still or move to a randomly chosen free neighboring cell."""
         if speed <= 0:

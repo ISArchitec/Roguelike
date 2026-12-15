@@ -4,7 +4,6 @@ from typing import cast
 from bonuses import Certificate, IDCard
 from game import IActor
 from hero import Hero, IEvent
-from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
 from monsters import BossMonster, Monster
 from monsters.confusing_decorator import ConfusingDecorator
 from monsters.enemy_interface import IEnemy
@@ -49,9 +48,8 @@ class IActorLoader:
                 multiplier=actor.get_multiplier(),
             )
         strategy = actor.get_strategy()
-        strategy_type = RandomLevelGeneratorLoader._save_strategy(strategy)
-        copying_probability = (
-            strategy.get_probability() if isinstance(strategy, CopyingMonsterStrategy) else None
+        strategy_type, normal_strategy, copying_probability = (
+            RandomLevelGeneratorLoader._save_strategy_details(strategy)
         )
         wrapped = confusion_turns is not None
         if isinstance(actor, BossMonster):
@@ -62,6 +60,7 @@ class IActorLoader:
                 wrapped,
                 actor.get_exp(),
                 strategy=strategy_type,
+                normal_strategy=normal_strategy,
                 name=actor.get_name(),
                 copying_probability=copying_probability,
                 attack=AttackData.from_attack(actor.get_attack()),
@@ -73,6 +72,7 @@ class IActorLoader:
             wrapped,
             actor.get_exp(),
             strategy=strategy_type,
+            normal_strategy=normal_strategy,
             name=actor.get_name(),
             copying_probability=copying_probability,
             confusion_turns=confusion_turns,
@@ -98,6 +98,7 @@ class IActorLoader:
             if (
                 data.inventory is None
                 or data.strategy is not None
+                or data.normal_strategy is not None
                 or data.name is not None
                 or data.copying_probability is not None
                 or data.attack is not None
@@ -117,7 +118,7 @@ class IActorLoader:
         if game_map is None:
             raise ValueError("A map is required to restore an enemy")
         strategy = RandomLevelGeneratorLoader._load_strategy(
-            data.strategy, data.copying_probability
+            data.strategy, data.copying_probability, data.normal_strategy
         )
         if data.type is ActorType.MONSTER and data.attack is None:
             monster = Monster(params, position, game_map, strategy, exp, data.name)

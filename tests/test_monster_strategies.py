@@ -216,7 +216,7 @@ def test_copying_strategy_marks_each_movement_with_probability(probability, rand
         "monster_strategies.copying_monster_strategy.random.random", return_value=random_value
     ):
         actions = CopyingMonsterStrategy(probability).action(
-            game_map, Position(0, 0), Position(2, 0), None, 1
+            game_map, Position(0, 0), Position(2, 0), None, 1, 10
         )
 
     assert [action.is_copying() for action in actions] == [expected]
@@ -227,7 +227,7 @@ def test_copying_strategy_follows_simple_path():
     game_map.find_path_to_hero.return_value = [Direction.RIGHT, Direction.UP]
     with patch("monster_strategies.copying_monster_strategy.random.random", return_value=0.5):
         actions = CopyingMonsterStrategy(0).action(
-            game_map, Position(0, 0), Position(1, 1), None, 2
+            game_map, Position(0, 0), Position(1, 1), None, 2, 10
         )
 
     assert [action.get_direction() for action in actions] == [Direction.RIGHT, Direction.UP]
@@ -239,7 +239,7 @@ def test_copying_strategy_draws_independently_for_each_movement():
     game_map.find_path_to_hero.return_value = [Direction.RIGHT, Direction.UP]
     with patch("monster_strategies.copying_monster_strategy.random.random", side_effect=[0.2, 0.8]):
         actions = CopyingMonsterStrategy(0.5).action(
-            game_map, Position(0, 0), Position(1, 1), None, 2
+            game_map, Position(0, 0), Position(1, 1), None, 2, 10
         )
 
     assert [action.is_copying() for action in actions] == [True, False]
@@ -250,7 +250,7 @@ def test_copying_strategy_returns_no_actions_without_a_path():
     game_map.find_path_to_hero.return_value = []
     with patch("monster_strategies.copying_monster_strategy.random.random") as random_value:
         actions = CopyingMonsterStrategy(1).action(
-            game_map, Position(0, 0), Position(2, 0), None, 1
+            game_map, Position(0, 0), Position(2, 0), None, 1, 10
         )
 
     assert actions == []

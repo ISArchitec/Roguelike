@@ -13,6 +13,7 @@ from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
 from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
 from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
+from monster_strategies.stateful_strategy import StatefulStrategy
 from monsters import IMonsterStrategy
 from play_cycle import GlobalConfig
 from serializing.save_data import (
@@ -29,6 +30,7 @@ _STRATEGIES = {
     StrategyType.PASSIVE: PassiveMonsterStrategy,
     StrategyType.COWARDLY: CowardlyMonsterStrategy,
     StrategyType.COPYING: CopyingMonsterStrategy,
+    StrategyType.STATEFUL: StatefulStrategy,
 }
 
 
@@ -47,13 +49,14 @@ class RandomLevelGeneratorLoader:
         map_width = generator.map_width
         map_height = generator.map_height
         params = [ParamsData.from_params(item) for item in params_gen.params_pool]
-        strategies = [
-            RandomLevelGeneratorLoader._save_strategy(item) for item in strategy_gen.strategies_pool
-        ]
-        probabilities = [
-            item.get_probability() if isinstance(item, CopyingMonsterStrategy) else None
+        details = [
+            RandomLevelGeneratorLoader._save_strategy_details(item)
             for item in strategy_gen.strategies_pool
         ]
+        strategies = [item[0] for item in details]
+        normals = [item[1] for item in details]
+        normal_strategies = normals if any(item is not None for item in normals) else None
+        probabilities = [item[2] for item in details]
         copying_probabilities = probabilities if any(p is not None for p in probabilities) else None
         if isinstance(generator, CommonLevelGenerator):
             hallway_width_range = generator.hallway_width_range
@@ -68,6 +71,7 @@ class RandomLevelGeneratorLoader:
                 height=map_height,
                 params_pool=params,
                 strategies_pool=strategies,
+                normal_strategies=normal_strategies,
                 copying_probabilities=copying_probabilities,
                 params_by_strategy={
                     name: ParamsData.from_params(params)
@@ -92,6 +96,7 @@ class RandomLevelGeneratorLoader:
             height=map_height,
             params_pool=params,
             strategies_pool=strategies,
+            normal_strategies=normal_strategies,
             copying_probabilities=copying_probabilities,
             hallway_width=hallway_width,
             attacks_pool=[AttackData.from_attack(item) for item in attack_gen.attack_pool],
@@ -121,12 +126,17 @@ class RandomLevelGeneratorLoader:
         probabilities = data.copying_probabilities
         if probabilities is not None and len(probabilities) != len(data.strategies_pool):
             raise ValueError("Invalid copying probabilities")
+        normals = data.normal_strategies
+        if normals is not None and len(normals) != len(data.strategies_pool):
+            raise ValueError("Invalid normal strategies")
         strategy_gen = (
             MonsterStrategyGenerator()
             .withStrategiesPool(
                 [
                     RandomLevelGeneratorLoader._load_strategy(
-                        item, None if probabilities is None else probabilities[index]
+                        item,
+                        None if probabilities is None else probabilities[index],
+                        None if normals is None else normals[index],
                     )
                     for index, item in enumerate(data.strategies_pool)
                 ]
@@ -236,9 +246,33 @@ class RandomLevelGeneratorLoader:
         raise ValueError(f"Unsupported monster strategy: {type(strategy).__name__}")
 
     @staticmethod
+    def _save_strategy_details(
+        strategy: IMonsterStrategy,
+    ) -> tuple[StrategyType, StrategyType | None, float | None]:
+        normal = strategy.get_normal_strategy() if isinstance(strategy, StatefulStrategy) else None
+        normal_type = (
+            RandomLevelGeneratorLoader._save_strategy(normal) if normal is not None else None
+        )
+        copying = normal if normal is not None else strategy
+        probability = (
+            copying.get_probability() if isinstance(copying, CopyingMonsterStrategy) else None
+        )
+        return RandomLevelGeneratorLoader._save_strategy(strategy), normal_type, probability
+
+    @staticmethod
     def _load_strategy(
-        strategy: StrategyType, copying_probability: float | None = None
+        strategy: StrategyType,
+        copying_probability: float | None = None,
+        normal_strategy: StrategyType | None = None,
     ) -> IMonsterStrategy:
+        if strategy is StrategyType.STATEFUL:
+            if normal_strategy is None or normal_strategy is StrategyType.STATEFUL:
+                raise ValueError("Invalid normal strategy")
+            return StatefulStrategy(
+                RandomLevelGeneratorLoader._load_strategy(normal_strategy, copying_probability)
+            )
+        if normal_strategy is not None:
+            raise ValueError("Unexpected normal strategy")
         if strategy is StrategyType.COPYING:
             if copying_probability is None:
                 raise ValueError("Missing copying probability")
