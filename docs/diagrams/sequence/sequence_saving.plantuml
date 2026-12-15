@@ -23,7 +23,7 @@ GameLoader -> GeneratorLoader: save_to(generator)
 GeneratorLoader --> GameLoader: состояние генератора, состав стратегий и p копирования
 loop Герой и враги
     GameLoader -> ActorLoader: save_to(actor)
-    ActorLoader --> GameLoader: характеристики, позиция, инвентарь / стратегия (с normal, если есть) / атака
+    ActorLoader --> GameLoader: характеристики, позиция, инвентарь / стратегия, состояние, максимум HP и счётчик / атака
     note right of ActorLoader: Для ConfusingDecorator: wrapped=true и confusion_turns=оставшиеся ходы.
 end
 GameLoader -> MapLoader: save_to(map, actors)

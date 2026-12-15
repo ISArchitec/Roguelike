@@ -44,8 +44,10 @@ alt Обычный монстр
     else StatefulStrategy — зависит от здоровья
         alt health < 5
             Strategy -> Strategy: перейти в трусливое состояние; попытаться уйти от героя
-        else health >= 5
-            Strategy -> Strategy: перейти в обычное состояние; вызвать normal.action(..., health)
+        else 5 <= health < 8 после бегства
+            Strategy -> Strategy: патрулировать не ближе двух клеток от героя
+        else исходное обычное состояние или health >= 8
+            Strategy -> Strategy: вызвать normal.action(..., health)
         end
     end
     Strategy --> Monster: List<MonsterAction(direction, copying)>
@@ -74,6 +76,10 @@ alt Обычный монстр
             Monster -> Map: move(monster, direction)
             Map --> Monster: moved: Bool
         end
+    end
+    Monster -> Monster: увеличить счётчик собственных ходов
+    opt каждый третий ход и 0 < здоровье < начального максимума
+        Monster -> Monster: восстановить 1 HP
     end
 else Контуженый обычный монстр
     Game -> Confused: step()

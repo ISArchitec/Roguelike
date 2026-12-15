@@ -259,6 +259,59 @@ def test_stateful_copying_actor_and_generator_survive_game_file_round_trip(game,
     )
 
 
+def test_patrolling_state_survives_game_file_round_trip(game, tmp_path):
+    original = next(actor for actor in game.get_actors() if isinstance(actor, Monster))
+    strategy = StatefulStrategy(SimpleMonsterStrategy())
+    position = original.get_position()
+    hero_position = game.get_hero().get_position()
+    strategy.action(game.get_map(), position, hero_position, None, 1, 4)
+    strategy.action(game.get_map(), position, hero_position, None, 1, 6)
+    replacement = Monster(
+        ActorParams(6, 0, 3, 1), position, game.get_map(), strategy, original.get_exp()
+    )
+    assert game.get_map().replace_object(original, replacement)
+    path = tmp_path / "save.json"
+    GameLoader.save_to_file(game, path)
+    config = MagicMock(spec=GlobalConfig)
+    config.is_save_actual.return_value = True
+    with patch("play_cycle.game.GlobalConfig.get_instance", return_value=config):
+        restored = GameLoader.load_from_file(path, Queue(), MagicMock(spec=IModelSubscriber))
+
+    restored_enemy = next(actor for actor in restored.get_actors() if isinstance(actor, Monster))
+    actions = restored_enemy.get_strategy().action(
+        restored.get_map(), position, hero_position, None, 1, 6
+    )
+
+    assert [action.get_direction() for action in actions] == [Direction.UP]
+
+
+def test_damaged_stateful_monster_keeps_recovery_phase_after_game_file_round_trip(game, tmp_path):
+    original = next(actor for actor in game.get_actors() if isinstance(actor, Monster))
+    replacement = Monster(
+        ActorParams(8, 0, 3, 1),
+        original.get_position(),
+        game.get_map(),
+        StatefulStrategy(SimpleMonsterStrategy()),
+        original.get_exp(),
+    )
+    with patch("monsters.monster.randint", return_value=8):
+        replacement.interact(4)
+    assert game.get_map().replace_object(original, replacement)
+    replacement.step()
+    replacement.step()
+    path = tmp_path / "save.json"
+    GameLoader.save_to_file(game, path)
+    config = MagicMock(spec=GlobalConfig)
+    config.is_save_actual.return_value = True
+    with patch("play_cycle.game.GlobalConfig.get_instance", return_value=config):
+        restored = GameLoader.load_from_file(path, Queue(), MagicMock(spec=IModelSubscriber))
+
+    restored_enemy = next(actor for actor in restored.get_actors() if isinstance(actor, Monster))
+    restored_enemy.step()
+
+    assert (restored_enemy.get_params().health, restored_enemy.get_max_health()) == (5, 8)
+
+
 def test_copying_actor_without_probability_is_rejected(game):
     enemy = Monster(
         ActorParams(10, 0, 3, 1),

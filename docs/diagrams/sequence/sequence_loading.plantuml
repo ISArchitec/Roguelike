@@ -31,7 +31,7 @@ GameLoader -> Hero: set_map(map)
 loop Остальные участники
     GameLoader -> ActorLoader: load_from(actor_data, event_queue, map)
     note right of ActorLoader: wrapped=true создаёт ConfusingDecorator с сохранённым confusion_turns (при его отсутствии — 3).
-    ActorLoader --> GameLoader: enemy с восстановленной стратегией (с normal, если есть)
+    ActorLoader --> GameLoader: enemy со стратегией, состоянием, максимумом HP и счётчиком
 end
 GameLoader -> MapLoader: place_actors(map_data, map, actors)
 MapLoader -> Map: add_object(actor) по actor_index

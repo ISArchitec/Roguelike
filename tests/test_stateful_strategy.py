@@ -11,7 +11,7 @@ from map import MapBuilder
 from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
 from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
-from monster_strategies.stateful_states import CowardlyState, NormalState
+from monster_strategies.stateful_states import CowardlyState, NormalState, PatrollingState
 from monster_strategies.stateful_strategy import StatefulStrategy
 from monsters import BossMonster, Monster
 from monsters.monster_action import MonsterAction
@@ -37,7 +37,7 @@ def test_stateful_delegates_normal_action_at_health_threshold():
     normal.action.assert_called_once_with(game_map, monster_position, hero_position, None, 2, 5)
 
 
-def test_stateful_recovers_normal_behavior_after_fleeing():
+def test_stateful_patrols_before_resuming_normal_behavior_after_fleeing():
     normal = MagicMock(spec=IMonsterStrategy)
     normal.action.return_value = [MonsterAction(Direction.RIGHT)]
     game_map = MagicMock(spec=IMap)
@@ -46,11 +46,12 @@ def test_stateful_recovers_normal_behavior_after_fleeing():
 
     actions = [
         strategy.action(game_map, Position(1, 1), Position(2, 1), None, 1, health)
-        for health in (5, 4, 5)
+        for health in (5, 4, 5, 8)
     ]
 
     assert [[action.get_direction() for action in turn] for turn in actions] == [
         [Direction.RIGHT],
+        [],
         [],
         [Direction.RIGHT],
     ]
@@ -126,6 +127,11 @@ def test_stateful_rejects_nested_normal_strategy():
         StatefulStrategy(StatefulStrategy(SimpleMonsterStrategy()))
 
 
+def test_stateful_rejects_unknown_initial_state():
+    with pytest.raises(ValueError, match="Invalid stateful strategy state"):
+        StatefulStrategy(SimpleMonsterStrategy(), "unknown")
+
+
 def test_normal_state_stays_normal_at_health_threshold():
     state = NormalState(SimpleMonsterStrategy())
 
@@ -144,10 +150,16 @@ def test_cowardly_state_stays_cowardly_below_threshold():
     assert state.next(4) is state
 
 
-def test_cowardly_state_switches_to_normal_at_threshold():
+def test_cowardly_state_switches_to_patrolling_at_lower_threshold():
     state = CowardlyState(SimpleMonsterStrategy())
 
-    assert isinstance(state.next(5), NormalState)
+    assert isinstance(state.next(5), PatrollingState)
+
+
+def test_cowardly_state_switches_to_normal_at_upper_threshold():
+    state = CowardlyState(SimpleMonsterStrategy())
+
+    assert isinstance(state.next(8), NormalState)
 
 
 def test_normal_state_passes_health_to_normal_strategy():
