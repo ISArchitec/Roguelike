@@ -22,12 +22,13 @@ class CopyingMonsterStrategy(IMonsterStrategy):
         hero_position: Position,
         special_attack: IAreaAttack | None,
         speed: int,
+        health: int,
     ) -> list[MonsterAction]:
         """Follow the simple path, copying on each movement with probability p."""
         return [
             MonsterAction(action.get_direction(), copying=random.random() < self._p)
             for action in self._simple_strategy.action(
-                map, monster_position, hero_position, special_attack, speed
+                map, monster_position, hero_position, special_attack, speed, health
             )
         ]
 

@@ -90,6 +90,7 @@ class BossMonster(IEnemy):
             self._map.get_hero_position(),
             self._attack,
             self._params.speed,
+            self._params.health,
         )
         for action in action_list:
             if action.is_moving():

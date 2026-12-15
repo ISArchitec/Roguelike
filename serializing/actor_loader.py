@@ -4,7 +4,8 @@ from typing import cast
 from bonuses import Certificate, IDCard
 from game import IActor
 from hero import Hero, IEvent
-from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
+from monster_strategies.stateful_states.state_interface import NORMAL_HEALTH_THRESHOLD
+from monster_strategies.stateful_strategy import StatefulStrategy
 from monsters import BossMonster, Monster
 from monsters.confusing_decorator import ConfusingDecorator
 from monsters.enemy_interface import IEnemy
@@ -19,6 +20,7 @@ from serializing.save_data import (
     AttackData,
     InventoryData,
     ParamsData,
+    StateType,
 )
 
 
@@ -49,9 +51,11 @@ class IActorLoader:
                 multiplier=actor.get_multiplier(),
             )
         strategy = actor.get_strategy()
-        strategy_type = RandomLevelGeneratorLoader._save_strategy(strategy)
-        copying_probability = (
-            strategy.get_probability() if isinstance(strategy, CopyingMonsterStrategy) else None
+        strategy_type, normal_strategy, copying_probability = (
+            RandomLevelGeneratorLoader._save_strategy_details(strategy)
+        )
+        stateful_state = (
+            StateType(strategy.get_state_name()) if isinstance(strategy, StatefulStrategy) else None
         )
         wrapped = confusion_turns is not None
         if isinstance(actor, BossMonster):
@@ -62,6 +66,8 @@ class IActorLoader:
                 wrapped,
                 actor.get_exp(),
                 strategy=strategy_type,
+                normal_strategy=normal_strategy,
+                stateful_state=stateful_state,
                 name=actor.get_name(),
                 copying_probability=copying_probability,
                 attack=AttackData.from_attack(actor.get_attack()),
@@ -73,9 +79,13 @@ class IActorLoader:
             wrapped,
             actor.get_exp(),
             strategy=strategy_type,
+            normal_strategy=normal_strategy,
+            stateful_state=stateful_state,
             name=actor.get_name(),
             copying_probability=copying_probability,
             confusion_turns=confusion_turns,
+            max_health=actor.get_max_health(),
+            recovery_turns=actor.get_recovery_turns(),
         )
 
     @staticmethod
@@ -98,6 +108,10 @@ class IActorLoader:
             if (
                 data.inventory is None
                 or data.strategy is not None
+                or data.normal_strategy is not None
+                or data.stateful_state is not None
+                or data.max_health is not None
+                or data.recovery_turns is not None
                 or data.name is not None
                 or data.copying_probability is not None
                 or data.attack is not None
@@ -114,13 +128,34 @@ class IActorLoader:
             raise ValueError("Invalid confusion turns")
         if data.type is ActorType.BOSS and (data.wrapped or data.confusion_turns is not None):
             raise ValueError("Boss cannot be confused")
+        if data.type is ActorType.BOSS and data.max_health is not None:
+            raise ValueError("Boss cannot have monster max health")
+        if data.type is ActorType.BOSS and data.recovery_turns is not None:
+            raise ValueError("Boss cannot have monster recovery turns")
+        if data.max_health is not None and (
+            data.max_health <= 0 or data.max_health < params.health
+        ):
+            raise ValueError("Invalid monster max health")
+        if data.recovery_turns is not None and not (
+            0 <= data.recovery_turns < Monster.RECOVERY_PERIOD
+        ):
+            raise ValueError("Invalid monster recovery turns")
         if game_map is None:
             raise ValueError("A map is required to restore an enemy")
         strategy = RandomLevelGeneratorLoader._load_strategy(
-            data.strategy, data.copying_probability
+            data.strategy, data.copying_probability, data.normal_strategy, data.stateful_state
         )
         if data.type is ActorType.MONSTER and data.attack is None:
-            monster = Monster(params, position, game_map, strategy, exp, data.name)
+            max_health = data.max_health
+            if max_health is None:
+                max_health = max(params.health, NORMAL_HEALTH_THRESHOLD)
+            recovery_turns = 0 if data.recovery_turns is None else data.recovery_turns
+            if (max_health is None or max_health == params.health) and recovery_turns == 0:
+                monster = Monster(params, position, game_map, strategy, exp, data.name)
+            else:
+                monster = Monster(
+                    params, position, game_map, strategy, exp, data.name, max_health, recovery_turns
+                )
             return IActorLoader._wrap(monster, data.wrapped, data.confusion_turns)
         if data.type is ActorType.BOSS and data.attack is not None:
             return BossMonster(

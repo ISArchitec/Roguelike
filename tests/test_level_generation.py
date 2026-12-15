@@ -14,6 +14,7 @@ from generation import (
 )
 from hero import Hero
 from map import Map
+from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
 from monsters import BossMonster, IMonsterStrategy, Monster
 from play_cycle import IModelSubscriber
@@ -83,14 +84,26 @@ def test_monster_strategy_generator_returns_selected_strategy():
         .withExpByStrategy({"strategy1": 5, "strategy2": 10})
     )
 
-    with patch(
-        "generation.monster_strategy_generator.random.choice", return_value=strategies[1]
-    ) as choice:
+    with patch("generation.monster_strategy_generator.random.choice", return_value=strategies[1]):
         strategy, exp = generator.build()
 
-    choice.assert_called_once_with(strategies)
-    assert strategy is strategies[1]
-    assert exp == 10
+    assert strategy is not strategies[1]
+    assert (strategy.get_name(), exp) == ("strategy2", 10)
+
+
+@pytest.mark.parametrize("prototype", [SimpleMonsterStrategy(), PassiveMonsterStrategy()])
+def test_monster_strategy_generator_copies_ordinary_strategy(prototype):
+    generator = (
+        MonsterStrategyGenerator()
+        .withStrategiesPool([prototype])
+        .withExpByStrategy({prototype.get_name(): 10})
+    )
+
+    first, _ = generator.build()
+    second, _ = generator.build()
+
+    assert first is not prototype
+    assert first is not second
 
 
 def test_monster_attack_generator_returns_selected_attack():
@@ -332,6 +345,27 @@ def test_factory_rejects_empty_matching_strategy_pool():
         CouriersMonsterFactory().create_monster(
             Position(0, 0), MagicMock(), 1, MonsterParamsGenerator(), strategy_gen
         )
+
+
+@pytest.mark.parametrize("prototype", [SimpleMonsterStrategy(), PassiveMonsterStrategy()])
+def test_factory_gives_ordinary_monsters_independent_strategies(prototype):
+    from generation.monster_factory import QueueMonsterFactory
+    from positioning import IMap
+
+    factory = QueueMonsterFactory()
+    params_gen = MonsterParamsGenerator().withParamsPool([ActorParams(10, 0, 1, 1)])
+    strategy_gen = (
+        MonsterStrategyGenerator()
+        .withStrategiesPool([prototype])
+        .withExpByStrategy({prototype.get_name(): 10})
+    )
+    game_map = MagicMock(spec=IMap)
+
+    first = factory.create_monster(Position(1, 1), game_map, 1, params_gen, strategy_gen)
+    second = factory.create_monster(Position(2, 1), game_map, 1, params_gen, strategy_gen)
+
+    assert first.get_strategy() is not prototype
+    assert first.get_strategy() is not second.get_strategy()
 
 
 def test_families_apply_distinct_stats_to_the_same_strategy():

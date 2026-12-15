@@ -15,6 +15,7 @@ class SimpleMonsterStrategy(IMonsterStrategy):
         hero_position: Position,
         special_attack: IAreaAttack | None,
         speed: int,
+        health: int,
     ) -> list[MonsterAction]:
         """Build movement actions toward the hero within the speed limit."""
         path = map.find_path_to_hero(monster_position)

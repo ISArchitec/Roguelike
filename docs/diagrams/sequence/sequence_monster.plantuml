@@ -16,7 +16,7 @@ participant Console
 alt Обычный монстр
     Game -> Monster: step()
     Monster -> Map: get_hero_position()
-    Monster -> Strategy: action(map, position, hero_position, None, speed)
+    Monster -> Strategy: action(map, position, hero_position, None, speed, health)
     alt SimpleMonsterStrategy — агрессивный
         Strategy -> Map: find_path_to_hero(position)
         Map --> Strategy: List<Direction>
@@ -40,6 +40,14 @@ alt Обычный монстр
                 Map --> Strategy: is_free: Bool
                 Strategy -> Strategy: выбрать клетку дальше от героя
             end
+        end
+    else StatefulStrategy — зависит от здоровья
+        alt health < 5
+            Strategy -> Strategy: перейти в трусливое состояние; попытаться уйти от героя
+        else 5 <= health < 8 после бегства
+            Strategy -> Strategy: патрулировать не ближе двух клеток от героя
+        else исходное обычное состояние или health >= 8
+            Strategy -> Strategy: вызвать normal.action(..., health)
         end
     end
     Strategy --> Monster: List<MonsterAction(direction, copying)>
@@ -68,6 +76,10 @@ alt Обычный монстр
             Monster -> Map: move(monster, direction)
             Map --> Monster: moved: Bool
         end
+    end
+    Monster -> Monster: увеличить счётчик собственных ходов
+    opt каждый третий ход и 0 < здоровье < начального максимума
+        Monster -> Monster: восстановить 1 HP
     end
 else Контуженый обычный монстр
     Game -> Confused: step()

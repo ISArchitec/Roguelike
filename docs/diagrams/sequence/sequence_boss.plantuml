@@ -13,7 +13,7 @@ participant IAreaAttack as Attack
 participant Map
 Game -> Boss: step()
 Boss -> Map: get_hero_position()
-Boss -> Strategy: action(map, position, hero_position, attack, speed)
+Boss -> Strategy: action(map, position, hero_position, attack, speed, health)
 Strategy --> Boss: List<MonsterAction>
 loop Для каждого действия
     alt Движение к клетке героя

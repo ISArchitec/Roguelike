@@ -36,6 +36,16 @@ class StrategyType(StrEnum):
     PASSIVE = "passive"
     COWARDLY = "cowardly"
     COPYING = "copying"
+    PATROLLING = "patrolling"
+    STATEFUL = "stateful"
+
+
+class StateType(StrEnum):
+    """Supported states of a stateful enemy in a save."""
+
+    NORMAL = "normal"
+    COWARDLY = "cowardly"
+    PATROLLING = "patrolling"
 
 
 class LevelGeneratorType(StrEnum):
@@ -171,6 +181,10 @@ class ActorData:
     multiplier: float | None = None
     copying_probability: float | None = None
     name: str | None = None
+    normal_strategy: StrategyType | None = None
+    stateful_state: StateType | None = None
+    max_health: int | None = None
+    recovery_turns: int | None = None
 
 
 @dataclass
@@ -216,6 +230,7 @@ class GeneratorData:
     params_by_strategy: dict[str, ParamsData | int] | None = None
     copying_probabilities: list[float | None] | None = None
     monster_factory: str | None = None
+    normal_strategies: list[StrategyType | None] | None = None
 
 
 @dataclass
@@ -412,6 +427,10 @@ class SaveDataCodec:
                 "multiplier",
                 "copying_probability",
                 "name",
+                "normal_strategy",
+                "stateful_state",
+                "max_health",
+                "recovery_turns",
             }
         )
         SaveDataCodec._fields(data, common, optional)
@@ -424,7 +443,20 @@ class SaveDataCodec:
         else:
             required.add("exp")
         SaveDataCodec._fields(
-            data, required, frozenset({"wrapped", "confusion_turns", "copying_probability", "name"})
+            data,
+            required,
+            frozenset(
+                {
+                    "wrapped",
+                    "confusion_turns",
+                    "copying_probability",
+                    "name",
+                    "normal_strategy",
+                    "stateful_state",
+                    "max_health",
+                    "recovery_turns",
+                }
+            ),
         )
         return ActorData(
             kind,
@@ -451,6 +483,22 @@ class SaveDataCodec:
                 SaveDataCodec._float(data["copying_probability"])
                 if "copying_probability" in data
                 else None
+            ),
+            normal_strategy=(
+                StrategyType(SaveDataCodec._string(data["normal_strategy"]))
+                if "normal_strategy" in data
+                else None
+            ),
+            stateful_state=(
+                StateType(SaveDataCodec._string(data["stateful_state"]))
+                if "stateful_state" in data
+                else None
+            ),
+            max_health=(
+                SaveDataCodec._integer(data["max_health"]) if "max_health" in data else None
+            ),
+            recovery_turns=(
+                SaveDataCodec._integer(data["recovery_turns"]) if "recovery_turns" in data else None
             ),
         )
 
@@ -495,6 +543,7 @@ class SaveDataCodec:
             "params_by_strategy",
             "copying_probabilities",
             "monster_factory",
+            "normal_strategies",
         }
         SaveDataCodec._fields(data, common, frozenset(optional))
         kind = LevelGeneratorType(SaveDataCodec._string(data["type"]))
@@ -507,7 +556,14 @@ class SaveDataCodec:
         SaveDataCodec._fields(
             data,
             required,
-            frozenset({"params_by_strategy", "copying_probabilities", "monster_factory"}),
+            frozenset(
+                {
+                    "params_by_strategy",
+                    "copying_probabilities",
+                    "monster_factory",
+                    "normal_strategies",
+                }
+            ),
         )
         mapping = data.get("params_by_strategy")
         if mapping is not None and not isinstance(mapping, dict):
@@ -526,6 +582,12 @@ class SaveDataCodec:
                 lambda value: None if value is None else SaveDataCodec._float(value),
             )
             if "copying_probabilities" in data
+            else None,
+            normal_strategies=SaveDataCodec._list(
+                data["normal_strategies"],
+                lambda value: None if value is None else SaveDataCodec._strategy(value),
+            )
+            if "normal_strategies" in data
             else None,
             params_by_strategy={
                 SaveDataCodec._string(k): (

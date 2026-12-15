@@ -19,7 +19,7 @@ participant "Генераторы параметров, стратегии и а
 
 Console -> Config: get_copying_probability()
 Config --> Console: p
-Console -> Generators: создать пул, включая CopyingMonsterStrategy(p)
+Console -> Generators: создать пул, включая CopyingMonsterStrategy(p) и StatefulStrategy(Simple)
 Console -> Factory: QueueMonsterFactory(), CouriersMonsterFactory()
 Console -> Common: withMonsterFactory(factory)
 Game -> Common: withSectionNumber(...).withHero(...).withConsole(...).build()
