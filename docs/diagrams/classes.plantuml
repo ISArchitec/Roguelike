@@ -276,7 +276,7 @@ interface IEnemy {
     + clone(): IEnemy
 }
 interface "IMonsterStrategy" as MonsterStrategyInterface {
-    + action(map: IMap, monster_position: Position, hero_position: Position, special_attack: Optional<IAreaAttack>, speed: Int): List<MonsterAction>
+    + action(map: IMap, monster_position: Position, hero_position: Position, special_attack: Optional<IAreaAttack>, speed: Int, health: Int): List<MonsterAction>
     + get_name(): String
 }
 class MonsterAction {
@@ -330,10 +330,28 @@ class CopyingMonsterStrategy {
     + action(...): List<MonsterAction>
     + get_probability(): Float
 }
+class StatefulStrategy {
+    + constructor(normal: IMonsterStrategy)
+    + action(..., health: Int): List<MonsterAction>
+}
+interface IMonsterState {
+    + next(health: Int): IMonsterState
+    + action(...): List<MonsterAction>
+}
+class NormalState
+class CowardlyState
 SimpleMonsterStrategy ..|> MonsterStrategyInterface
 PassiveMonsterStrategy ..|> MonsterStrategyInterface
 CowardlyMonsterStrategy ..|> MonsterStrategyInterface
 CopyingMonsterStrategy ..|> MonsterStrategyInterface
+StatefulStrategy ..|> MonsterStrategyInterface
+StatefulStrategy --> MonsterStrategyInterface : обычное поведение
+StatefulStrategy --> IMonsterState : текущее состояние
+NormalState ..|> IMonsterState
+CowardlyState ..|> IMonsterState
+NormalState --> CowardlyState : здоровье < 5
+CowardlyState --> NormalState : здоровье >= 5
+CowardlyState --> CowardlyMonsterStrategy : побег
 CopyingMonsterStrategy --> SimpleMonsterStrategy : использует поиск пути
 }
 

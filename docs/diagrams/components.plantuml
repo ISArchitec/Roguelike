@@ -60,6 +60,6 @@ monsters --( IAreaAttack
 map ..> positioning
 play_cycle ..> game
 view ..> strategies : создаёт стратегии, задаёт p из config.json
-serializing ..> strategies : сохраняет и восстанавливает p
+serializing ..> strategies : сохраняет состав стратегий и p
 
 @enduml
