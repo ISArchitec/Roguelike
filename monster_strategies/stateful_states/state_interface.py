@@ -5,9 +5,12 @@ from monsters.monster_action import MonsterAction
 from positioning import IMap, Position
 
 _COWARDLY_HEALTH_THRESHOLD = 5
+NORMAL_HEALTH_THRESHOLD = 8
 
 
 class IMonsterState(ABC):
+    name: str
+
     @abstractmethod
     def next(self, health: int) -> "IMonsterState":
         """Return the state that should handle the current health."""

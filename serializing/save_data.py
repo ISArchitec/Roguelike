@@ -36,7 +36,16 @@ class StrategyType(StrEnum):
     PASSIVE = "passive"
     COWARDLY = "cowardly"
     COPYING = "copying"
+    PATROLLING = "patrolling"
     STATEFUL = "stateful"
+
+
+class StateType(StrEnum):
+    """Supported states of a stateful enemy in a save."""
+
+    NORMAL = "normal"
+    COWARDLY = "cowardly"
+    PATROLLING = "patrolling"
 
 
 class LevelGeneratorType(StrEnum):
@@ -173,6 +182,9 @@ class ActorData:
     copying_probability: float | None = None
     name: str | None = None
     normal_strategy: StrategyType | None = None
+    stateful_state: StateType | None = None
+    max_health: int | None = None
+    recovery_turns: int | None = None
 
 
 @dataclass
@@ -416,6 +428,9 @@ class SaveDataCodec:
                 "copying_probability",
                 "name",
                 "normal_strategy",
+                "stateful_state",
+                "max_health",
+                "recovery_turns",
             }
         )
         SaveDataCodec._fields(data, common, optional)
@@ -431,7 +446,16 @@ class SaveDataCodec:
             data,
             required,
             frozenset(
-                {"wrapped", "confusion_turns", "copying_probability", "name", "normal_strategy"}
+                {
+                    "wrapped",
+                    "confusion_turns",
+                    "copying_probability",
+                    "name",
+                    "normal_strategy",
+                    "stateful_state",
+                    "max_health",
+                    "recovery_turns",
+                }
             ),
         )
         return ActorData(
@@ -464,6 +488,17 @@ class SaveDataCodec:
                 StrategyType(SaveDataCodec._string(data["normal_strategy"]))
                 if "normal_strategy" in data
                 else None
+            ),
+            stateful_state=(
+                StateType(SaveDataCodec._string(data["stateful_state"]))
+                if "stateful_state" in data
+                else None
+            ),
+            max_health=(
+                SaveDataCodec._integer(data["max_health"]) if "max_health" in data else None
+            ),
+            recovery_turns=(
+                SaveDataCodec._integer(data["recovery_turns"]) if "recovery_turns" in data else None
             ),
         )
 

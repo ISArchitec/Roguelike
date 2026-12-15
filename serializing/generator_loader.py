@@ -12,6 +12,7 @@ from generation.monster_factory import monster_factory_from_name
 from monster_strategies.copying_monster_strategy import CopyingMonsterStrategy
 from monster_strategies.cowardly_monster_strategy import CowardlyMonsterStrategy
 from monster_strategies.passive_monster_strategy import PassiveMonsterStrategy
+from monster_strategies.patrolling_monster_strategy import PatrollingMonsterStrategy
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
 from monster_strategies.stateful_strategy import StatefulStrategy
 from monsters import IMonsterStrategy
@@ -22,6 +23,7 @@ from serializing.save_data import (
     LevelGeneratorType,
     ParamsData,
     RangeData,
+    StateType,
     StrategyType,
 )
 
@@ -30,6 +32,7 @@ _STRATEGIES = {
     StrategyType.PASSIVE: PassiveMonsterStrategy,
     StrategyType.COWARDLY: CowardlyMonsterStrategy,
     StrategyType.COPYING: CopyingMonsterStrategy,
+    StrategyType.PATROLLING: PatrollingMonsterStrategy,
     StrategyType.STATEFUL: StatefulStrategy,
 }
 
@@ -264,13 +267,17 @@ class RandomLevelGeneratorLoader:
         strategy: StrategyType,
         copying_probability: float | None = None,
         normal_strategy: StrategyType | None = None,
+        stateful_state: StateType | None = None,
     ) -> IMonsterStrategy:
         if strategy is StrategyType.STATEFUL:
             if normal_strategy is None or normal_strategy is StrategyType.STATEFUL:
                 raise ValueError("Invalid normal strategy")
             return StatefulStrategy(
-                RandomLevelGeneratorLoader._load_strategy(normal_strategy, copying_probability)
+                RandomLevelGeneratorLoader._load_strategy(normal_strategy, copying_probability),
+                "normal" if stateful_state is None else stateful_state,
             )
+        if stateful_state is not None:
+            raise ValueError("Unexpected stateful strategy state")
         if normal_strategy is not None:
             raise ValueError("Unexpected normal strategy")
         if strategy is StrategyType.COPYING:

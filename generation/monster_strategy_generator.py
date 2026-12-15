@@ -1,4 +1,5 @@
 import random
+from copy import deepcopy
 
 from monsters import IMonsterStrategy
 
@@ -22,4 +23,4 @@ class MonsterStrategyGenerator:
         """Choose a monster strategy at random from the pool and return it with its exp value."""
         strategy = random.choice(self.strategies_pool)
         exp = self.exp_by_strategy.get(strategy.get_name(), 0)
-        return strategy, exp
+        return deepcopy(strategy), exp

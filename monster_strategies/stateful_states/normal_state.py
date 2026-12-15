@@ -9,12 +9,14 @@ from positioning import IMap, Position
 
 
 class NormalState(IMonsterState):
+    name = "normal"
+
     def __init__(self, normal: IMonsterStrategy):
         """Use the supplied strategy while the monster has enough health."""
         self._normal = normal
 
     def next(self, health: int) -> IMonsterState:
-        """Stay normal above the threshold or transition to fleeing."""
+        """Keep normal behavior until health falls below five."""
         if health >= _COWARDLY_HEALTH_THRESHOLD:
             return self
         from monster_strategies.stateful_states.cowardly_state import CowardlyState

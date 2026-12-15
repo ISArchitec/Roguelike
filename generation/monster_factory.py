@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from copy import deepcopy
 from random import choice
 
 from game import ActorParams
@@ -52,6 +53,7 @@ class BaseMonsterFactory(IMonsterFactory):
         name, strategy = choice(available)
         params = params_gen.withSectionNumber(section).withStrategyName(strategy.get_name()).build()
         params = self.adjust_params(params, strategy.get_name())
+        strategy = deepcopy(strategy)
         return Monster(
             params,
             position,
