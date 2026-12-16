@@ -1,0 +1,43 @@
+@startuml
+skinparam shadowing false
+skinparam sequenceParticipant roundCorner 0
+skinparam sequenceLifeLineBorderColor black
+skinparam sequenceLifeLineBackgroundColor white
+skinparam sequenceMessageAlign center
+title Специальная атака героя
+
+participant SpecialAttackCommand as Event
+participant Hero
+participant Inventory
+participant IDCard as Card
+participant Game
+participant IAreaAttack as Attack
+participant Map
+Event -> Hero: get_current_id_card()
+Hero -> Inventory: get_current_id_card()
+Inventory --> Event: card или None
+alt Удостоверение не выбрано
+    Event -> Hero: set_action_succeeded(False)
+else Удостоверение выбрано
+    alt Кулдаун не истёк
+        Event -> Hero: set_action_succeeded(False)
+    else Атака доступна
+    Event -> Hero: special_attack()
+    Hero -> Card: special_attack(map, position)
+    Card -> Game: get_ticks() через tick_getter
+    Game --> Card: tick
+    alt tick - tick_since >= timeout
+        Card -> Attack: special_attack(map, position)
+        loop Для клеток области атаки
+            Attack -> Map: interact_direct(target_position, force)
+        end
+        Card -> Card: tick_since = tick
+        Card --> Hero: True
+    else Кулдаун не истёк
+        Card --> Hero: False
+    end
+    Hero --> Event: succeeded: Bool
+    Event -> Hero: set_action_succeeded(succeeded)
+    end
+end
+@enduml
