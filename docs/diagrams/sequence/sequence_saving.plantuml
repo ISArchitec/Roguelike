@@ -8,6 +8,7 @@ title Сохранение игры
 
 actor Игрок as Player
 participant Console
+participant SaveGameCommand as Command
 participant GameLoader
 participant Game
 participant RandomLevelGeneratorLoader as GeneratorLoader
@@ -17,7 +18,8 @@ participant CellLoader
 participant SaveDataCodec as Codec
 participant "JSON-файл" as File
 Player -> Console: save / q / EOF / SIGTERM
-Console -> GameLoader: save_to_file(game, path)
+Console -> Command: execute()
+Command -> GameLoader: save_to_file(game, path)
 GameLoader -> Game: has_lost_level(); получить состояние через getters
 GameLoader -> GeneratorLoader: save_to(generator)
 GeneratorLoader --> GameLoader: состояние генератора, состав стратегий и p копирования
@@ -37,5 +39,5 @@ GameLoader -> Codec: to_dict(SaveFileData(snapshot, checksum))
 Codec --> GameLoader: JSON-совместимые данные
 GameLoader -> File: временный файл: json.dump(), flush(), fsync()
 GameLoader -> File: os.replace(temporary_path, path)
-GameLoader --> Console: сохранено
+GameLoader --> Command: сохранено
 @enduml

@@ -6,7 +6,7 @@ skinparam sequenceLifeLineBackgroundColor white
 skinparam sequenceMessageAlign center
 title Использование одноразового бонуса
 
-participant OneTimeBonusEvent as Event
+participant UseItemCommand as Event
 participant Hero
 participant Inventory
 participant OneTimeBonus as Bonus

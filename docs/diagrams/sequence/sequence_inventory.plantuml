@@ -9,6 +9,7 @@ title Просмотр инвентаря и выбор удостоверени
 actor Игрок as Player
 participant Console
 participant Hero
+participant SelectCardCommand as Event
 participant Inventory
 alt Рюкзак
     Player -> Console: i / items
@@ -28,11 +29,16 @@ else Удостоверения
 end
 opt Выбор удостоверения
     Player -> Console: card N
-    Console -> Hero: chose_id_card()
-    alt На уровне ещё не выбрано удостоверение и индекс корректен
-        Console -> Hero: use_id_card(N - 1)
-        Hero -> Inventory: use_id_card(N - 1)
-    else Уже выбрано или неверный индекс
+    alt Индекс корректен
+        Console -> Event: создать команду
+        Event -> Hero: chose_id_card()
+        alt Удостоверение ещё не выбрано
+            Event -> Hero: use_id_card(N - 1)
+            Hero -> Inventory: use_id_card(N - 1)
+        else Уже выбрано
+            Event -> Console: сообщение об ошибке
+        end
+    else Неверный индекс
         Console -> Player: сообщение об ошибке
     end
 end

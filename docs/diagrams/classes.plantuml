@@ -64,6 +64,9 @@ BossLevelGenerator --> MonsterAttackGenerator
 }
 
 package game {
+interface ICommand {
+    + execute(): Optional<Object>
+}
 interface IActor {
     + step()
 }
@@ -195,12 +198,16 @@ class Inventory {
     + add_certificate(certificate: Certificate)
     + use_one_timer(index: Int)
 }
-class MovingEvent
-class SpecialAttackEvent
-class OneTimeBonusEvent
-MovingEvent ..|> IEvent
-SpecialAttackEvent ..|> IEvent
-OneTimeBonusEvent ..|> IEvent
+class MoveCommand
+class SpecialAttackCommand
+class UseItemCommand
+class PassCommand
+class SelectCardCommand
+MoveCommand ..|> IEvent
+SpecialAttackCommand ..|> IEvent
+UseItemCommand ..|> IEvent
+PassCommand ..|> IEvent
+SelectCardCommand ..|> IEvent
 Hero ..|> IActor
 Hero ..|> ICellObject
 Hero *-- Inventory
@@ -456,6 +463,19 @@ Console --> GlobalConfig : получает p для стратегии
 Console --> IEvent : ввод команд
 }
 
+class NewGameCommand
+class LoadGameCommand
+class SaveGameCommand
+class RunGameCommand
+NewGameCommand ..|> ICommand
+LoadGameCommand ..|> ICommand
+SaveGameCommand ..|> ICommand
+RunGameCommand ..|> ICommand
+Console --> ICommand
+NewGameCommand --> Game
+RunGameCommand --> Game
+NewGameCommand --> GlobalConfig
+
 package serializing {
 class GameLoader {
     {static} + save_to(game: Game): GameData
@@ -480,6 +500,7 @@ MapLoader --> CellLoader
 CellLoader --> ICellObjectLoader
 IActorLoader --> OneTimeBonusLoader
 IActorLoader --> PositionLoader
-Console --> GameLoader
+LoadGameCommand --> GameLoader
+SaveGameCommand --> GameLoader
 }
 @enduml

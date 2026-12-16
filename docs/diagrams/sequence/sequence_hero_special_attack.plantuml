@@ -6,19 +6,23 @@ skinparam sequenceLifeLineBackgroundColor white
 skinparam sequenceMessageAlign center
 title Специальная атака героя
 
-participant SpecialAttackEvent as Event
+participant SpecialAttackCommand as Event
 participant Hero
 participant Inventory
 participant IDCard as Card
 participant Game
 participant IAreaAttack as Attack
 participant Map
-Event -> Hero: special_attack()
+Event -> Hero: get_current_id_card()
 Hero -> Inventory: get_current_id_card()
-Inventory --> Hero: card или None
+Inventory --> Event: card или None
 alt Удостоверение не выбрано
-    Hero --> Event: False
+    Event -> Hero: set_action_succeeded(False)
 else Удостоверение выбрано
+    alt Кулдаун не истёк
+        Event -> Hero: set_action_succeeded(False)
+    else Атака доступна
+    Event -> Hero: special_attack()
     Hero -> Card: special_attack(map, position)
     Card -> Game: get_ticks() через tick_getter
     Game --> Card: tick
@@ -33,6 +37,7 @@ else Удостоверение выбрано
         Card --> Hero: False
     end
     Hero --> Event: succeeded: Bool
+    Event -> Hero: set_action_succeeded(succeeded)
+    end
 end
-Event -> Hero: set_action_succeeded(succeeded)
 @enduml

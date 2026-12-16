@@ -6,7 +6,7 @@ import pytest
 from area_attacks import CircleAttack
 from bonuses import Certificate, OneTimeBonus
 from game import ActorParams, IAreaAttack
-from hero import Hero, IEvent, MovingEvent, SpecialAttackEvent
+from hero import Hero, IEvent, MoveCommand, SpecialAttackCommand
 from map import Cell, Map, MapBuilder
 from monster_strategies.simple_monster_strategy import SimpleMonsterStrategy
 from monsters import BossMonster, IMonsterStrategy, Monster
@@ -424,9 +424,9 @@ def test_invalid_actions_do_not_consume_hero_turn():
     cells[0].add_cell_object(hero)
     game_map = Map.create_from(2, 1, cells, hero, MagicMock(spec=IModelSubscriber))
     hero.set_map(game_map)
-    events.put(MovingEvent(Direction.LEFT))
-    events.put(SpecialAttackEvent())
-    events.put(MovingEvent(Direction.RIGHT))
+    events.put(MoveCommand(Direction.LEFT))
+    events.put(SpecialAttackCommand())
+    events.put(MoveCommand(Direction.RIGHT))
 
     hero.step()
 
