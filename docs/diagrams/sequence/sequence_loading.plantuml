@@ -7,6 +7,8 @@ skinparam sequenceMessageAlign center
 title Загрузка игры
 
 participant Console
+participant LoadGameCommand as Command
+participant RunGameCommand as RunCommand
 participant GameLoader
 participant SaveDataCodec as Codec
 participant RandomLevelGeneratorLoader as GeneratorLoader
@@ -16,7 +18,8 @@ participant Map
 participant Hero
 participant Game
 participant GlobalConfig as Config
-Console -> GameLoader: load_from_file(path, event_queue, console)
+Console -> Command: execute()
+Command -> GameLoader: load_from_file(path, event_queue, console)
 GameLoader -> Codec: file_from_dict(json.load(file))
 Codec --> GameLoader: SaveFileData(snapshot, checksum)
 GameLoader -> GameLoader: проверить checksum, version и счётчики
@@ -44,6 +47,7 @@ Game -> Map: set_on_copy_object(callback)
 Game -> Hero: get_id_cards()
 Game -> Game: привязать tick_getter удостоверений к get_ticks()
 GameLoader -> GameLoader: восстановить callbacks подбора наград на карте\nи tick_getter лежащих удостоверений
-GameLoader --> Console: game
-Console -> Game: run_game()
+GameLoader --> Command: game
+Console -> RunCommand: execute()
+RunCommand -> Game: run_game()
 @enduml

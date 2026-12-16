@@ -8,11 +8,26 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from game import ActorParams, IActor
-from hero import Hero
+from bonuses import IDCard
+from game import ActorParams, IActor, ICommand
+from hero import (
+    Hero,
+    IEvent,
+    MoveCommand,
+    PassCommand,
+    SelectCardCommand,
+    SpecialAttackCommand,
+    UseItemCommand,
+)
 from map import Cell, Map
 from play_cycle import GlobalConfig
 from play_cycle.game import Game
+from play_cycle.game_commands import (
+    LoadGameCommand,
+    NewGameCommand,
+    RunGameCommand,
+    SaveGameCommand,
+)
 from positioning import Position
 from serializing import GameLoader
 from view import Console
@@ -34,6 +49,27 @@ class TerminalOutput(StringIO):
     def isatty(self):
         """Simulate output connected to a terminal."""
         return True
+
+
+@pytest.mark.parametrize(
+    "command_type",
+    [
+        NewGameCommand,
+        LoadGameCommand,
+        SaveGameCommand,
+        RunGameCommand,
+    ],
+)
+def test_commands_share_interface(command_type):
+    assert issubclass(command_type, ICommand)
+
+
+@pytest.mark.parametrize(
+    "event_type",
+    [MoveCommand, SpecialAttackCommand, UseItemCommand, PassCommand, SelectCardCommand],
+)
+def test_hero_events_share_interface(event_type):
+    assert issubclass(event_type, IEvent)
 
 
 @pytest.mark.parametrize("reason", ["redirected", "dumb"])
@@ -326,3 +362,51 @@ def test_quit_mid_turn_processes_hero_death(configured_game, tmp_path):
     assert not config.is_save_actual(save_date)
     assert "Персонаж погиб" in output.getvalue()
     assert not (tmp_path / "saves").exists()
+
+
+def test_select_card_is_executed_as_an_event_without_spending_an_action():
+    output = StringIO()
+    console = Console(StringIO(), output)
+    hero = Hero(ActorParams(20, 0, 1, 1), Position(0, 0), [], console._events, 0, 100, 1.5)
+    card = MagicMock(spec=IDCard)
+    hero.add_id_card(card)
+    game = MagicMock(spec=Game)
+    game.get_hero.return_value = hero
+    console._game = game
+
+    event = console._parse_action("card 1")
+    assert event is not None
+    assert hero.get_current_id_card() is None
+    console._actions_used = 1
+    event.accept_hero(hero)
+    assert hero.get_current_id_card() is card
+    assert console._actions_used == 0
+
+    event = console._parse_action("card 1")
+    assert event is not None
+    console._actions_used = 1
+    event.accept_hero(hero)
+    assert hero.get_current_id_card() is card
+    assert console._actions_used == 0
+    assert "Удостоверение уже выбрано." in output.getvalue()
+    assert console._parse_action("card 2") is None
+    assert "Неверный номер удостоверения." in output.getvalue()
+
+
+@pytest.mark.parametrize("ticks, succeeds", [(9, False), (10, True)])
+def test_special_event_respects_cooldown(ticks, succeeds):
+    hero = MagicMock(spec=Hero)
+    card = MagicMock(spec=IDCard)
+    card.get_tick_since.return_value = 5
+    card.get_timeout.return_value = 5
+    hero.get_current_id_card.return_value = card
+    hero.special_attack.return_value = True
+    on_result = MagicMock()
+
+    SpecialAttackCommand(ticks, on_result).accept_hero(hero)
+
+    hero.set_action_succeeded.assert_called_once_with(succeeds)
+    assert hero.special_attack.call_count == int(succeeds)
+    on_result.assert_called_once_with(
+        succeeds, None if succeeds else "Специальная атака ещё восстанавливается."
+    )

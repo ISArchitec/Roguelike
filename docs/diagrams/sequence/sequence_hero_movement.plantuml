@@ -6,7 +6,7 @@ skinparam sequenceLifeLineBackgroundColor white
 skinparam sequenceMessageAlign center
 title Перемещение, атака и подбор награды
 
-participant MovingEvent as Event
+participant MoveCommand as Event
 participant Hero
 participant Map
 participant "Исходная клетка" as Source

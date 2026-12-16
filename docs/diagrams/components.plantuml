@@ -8,7 +8,8 @@ title Диаграмма компонентов
 interface "ICellObject"      as ICell
 interface "IMap"             as IMap
 interface "IActor"           as IActor
-interface "IEvent"           as IEvent
+interface "ICommand"           as ICommand
+interface "IEvent"             as IEvent
 interface "IModelSubscriber" as IModelSub
 interface "IEnemy"           as IEnemy
 interface "IMonsterStrategy" as IStrategy
@@ -34,6 +35,7 @@ monsters    -up- ICell
 map         -up- IMap
 hero        -up- IActor
 monsters    -up- IActor
+game        -up- ICommand
 hero        -up- IEvent
 view        -up- IModelSub
 monsters    -up- IEnemy
@@ -50,6 +52,7 @@ play_cycle  --( IActor
 play_cycle  --( IModelSub
 play_cycle  --( IEnemy
 play_cycle  --( ICell
+play_cycle  --( ICommand
 play_cycle  --( IEvent
 play_cycle  --( ILevelGen
 view        --( ICell
@@ -59,7 +62,7 @@ HeroBonuses --( IAreaAttack
 monsters --( IAreaAttack
 map ..> positioning
 play_cycle ..> game
-view ..> strategies : создаёт стратегии, задаёт p из config.json
+play_cycle ..> strategies : создаёт стратегии, задаёт p из config.json
 serializing ..> strategies : сохраняет состав стратегий и p
 
 @enduml
